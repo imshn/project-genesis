@@ -115,9 +115,11 @@ export class SimulationEngine {
   step(): void {
     this.ensureStarted();
     this.applyPending();
-    const increments = new Map<string, number>();
-    for (const [id, c] of this.clocks) increments.set(id, c.nextIncrement());
-    this.runSubsystems(increments);
+    for (const [id, c] of this.clocks) {
+      const dt = c.nextIncrement();
+      if (dt > 0) this.advanceSubstepped(id, c.time + dt);
+      else if (dt !== 0) this.runSubsystems(new Map([[id, dt]]));
+    }
     this.tickCount++;
     if (this.checkpointInterval > 0 && this.tickCount % this.checkpointInterval === 0) this.checkpoint();
   }
@@ -127,8 +129,9 @@ export class SimulationEngine {
   }
 
   /**
-   * Advance one clock directly to a target time in a single variable-size step (used by the
-   * timeline scrubber). Subsystems on that clock must handle arbitrary dt.
+   * Advance one clock directly to a target time (used by the timeline scrubber). Forward jumps are
+   * split into sub-steps no longer than any subsystem's `maxStep()`; backward jumps (reversible
+   * subsystems only) are taken in one step. Counts as a single tick.
    */
   advanceClockTo(clockId: string, time: number): void {
     this.ensureStarted();
@@ -144,7 +147,8 @@ export class SimulationEngine {
         throw new SimulationError('advanceClockTo: backward step requires reversible subsystems; use seek()');
       }
     }
-    this.runSubsystems(new Map([[clockId, dt]]));
+    if (dt < 0) this.runSubsystems(new Map([[clockId, dt]]));
+    else this.advanceSubstepped(clockId, target);
     this.tickCount++;
   }
 
@@ -268,6 +272,27 @@ export class SimulationEngine {
       }
     }
     this.flush(queued);
+  }
+
+  /** Forward to `target`, split into sub-steps no longer than any subsystem's maxStep(). */
+  private advanceSubstepped(clockId: string, target: number): void {
+    const c = this.clock(clockId);
+    const subs = this.subsystems.filter((s) => s.clock === clockId && s.maxStep);
+    const timings = new Map<string, number>();
+    for (let guard = 0; guard < 100_000; guard++) {
+      const end = Math.min(target, c.bounds[1]);
+      const remaining = end - c.time;
+      if (remaining <= 0) break;
+      let step = remaining;
+      for (const s of subs) step = Math.min(step, s.maxStep!());
+      if (!(step > 0)) step = remaining;
+      if (remaining - step < 1e-6 * step) step = remaining; // no sliver of a final step
+      const before = c.time;
+      this.runSubsystems(new Map([[clockId, step]]));
+      for (const t of this.lastTimings) timings.set(t.subsystem, (timings.get(t.subsystem) ?? 0) + t.ms);
+      if (c.time <= before) break;
+    }
+    this.lastTimings = [...timings].map(([subsystem, ms]) => ({ subsystem, ms }));
   }
 
   private runSubsystems(increments: Map<string, number>): void {

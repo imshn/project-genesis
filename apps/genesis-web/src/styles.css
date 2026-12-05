@@ -137,3 +137,10 @@ small, .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
 
 .toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #2a0f16; border: 1px solid var(--fictional); border-radius: 10px; padding: 12px 16px; max-width: 560px; z-index: 10; }
 .toast ul { margin: 6px 0; padding-left: 18px; font-size: 12px; }
+
+.hr { display: block; border: 1px solid #1f2638; border-radius: 6px; margin: 6px 0; }
+.stage-list { list-style: none; padding: 0; margin: 8px 0; font-size: 12px; columns: 2; }
+.stage-list li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.stage-list .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.small { font-size: 11px; }
+.small-btn { font-size: 11px; padding: 3px 8px; margin: 4px 0; }

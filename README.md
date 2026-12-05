@@ -86,6 +86,24 @@ future formats. Stored in IndexedDB.
 | Cosmic-web classification | approximation | Count of deformation eigenvalues above a threshold (Zel'dovich analogue of the T-web) |
 | Interventions (change Ω_Λ or w mid-history) | fictional | Curvature re-derived so the Friedmann constraint still holds |
 
+## Simulation models (Milestone 2: stars and galaxies)
+
+| Model | Kind | Notes |
+| --- | --- | --- |
+| Primordial abundances Y_p, D/H, ⁷Li/H | approximation | Steigman (2007) fits in η₁₀ and N_eff; flagged when extrapolated outside 4 ≤ η₁₀ ≤ 8 |
+| Halo finding | approximation | Grid cells with D·δ ≥ 1.686 (spherical collapse), periodic face-connected groups; identity = density peak |
+| Halo formation time | approximation | Time at which the peak cell reached δ_c, interpolated in ln D; independent of play vs scrub |
+| Stellar mass of a galaxy | statistical | Moster et al. (2013) stellar-to-halo mass relation with redshift evolution |
+| Metallicity | approximation | Closed-box model, yield p = 0.02, Z☉ = 0.0134 |
+| Initial mass function | statistical | Kroupa (2001) broken power law, 0.08–150 M☉ |
+| Main-sequence L, R, T_eff | statistical | Eker et al. (2018) empirical relations for detached binaries |
+| Main-sequence lifetime | approximation | t ≈ 10 Gyr (M/M☉)/(L/L☉), floored at 3 Myr |
+| Post-main-sequence stages and remnants | approximation | Giant, core-helium, AGB, supergiant phases with fixed lifetime fractions; Kalirai (2008) white-dwarf masses; NS ≥ 8 M☉, BH ≥ 25 M☉ |
+| Supernova counts | statistical | Number of stars above 8 M☉ per solar mass formed (Kroupa IMF) |
+
+Individual stars are generated on demand from a galaxy's seed: the HR diagram is a statistical sample of the galaxy's
+population, not a catalogue. Details and validation: [docs/science/astrophysics.md](docs/science/astrophysics.md).
+
 Validation against analytic solutions and published values is part of the test suite; results are listed in
 [docs/science/cosmology.md](docs/science/cosmology.md).
 
@@ -94,8 +112,8 @@ Validation against analytic solutions and published values is part of the test s
 - Homogeneous, isotropic FLRW background; general relativity; constant dark-energy equation of state.
 - Neutrinos are massless (Planck's 0.06 eV is neglected; age differs by ≈ 0.02%).
 - Initial fluctuations are Gaussian and adiabatic with a power-law primordial spectrum.
-- The simulation starts at a = 10⁻⁶ (≈ 80 years after the Big Bang). Inflation, baryogenesis and nucleosynthesis are not
-  simulated yet; nucleosynthesis arrives with the astrophysics/chemistry milestones.
+- The simulation starts at a = 10⁻⁶ (≈ 80 years after the Big Bang). Inflation and baryogenesis are not simulated;
+  nucleosynthesis yields come from published fits rather than a reaction network.
 - Default parameters: Planck 2018 TT,TE,EE+lowE+lensing+BAO best fit; T₀ from Fixsen (2009); constants CODATA 2018.
 
 ## Known limitations
@@ -105,7 +123,11 @@ Validation against analytic solutions and published values is part of the test s
 - The truncation scale of the Zel'dovich field is tuned for a = 1 and fixed in time.
 - 128³ particles need a discrete GPU. The GPU evaluates particle positions each frame; the CPU classification that feeds
   the statistics is recomputed each tick.
-- No individual galaxies, stars or planets yet. Picking an object in the 3D view is not yet possible.
+- Only halos of at least one grid cell are resolved (≈ 10¹³ M☉ at 64³ in 256 h⁻¹ Mpc), so the first galaxies appear
+  later than the real first stars (z ≈ 20–30). Smaller boxes resolve smaller halos.
+- Galaxies have no morphology, gas dynamics, feedback or star-formation history beyond a constant rate since formation.
+- Stellar evolution uses fitted relations, not evolutionary tracks; binary evolution and Type Ia supernovae are absent.
+- No planets yet.
 - WebGPU is used when available; the custom particle shader ships in both WGSL and GLSL. The end-to-end tests run on WebGL
   (headless Chrome).
 
@@ -118,7 +140,8 @@ Measured with `pnpm bench` (Node 22, 4 vCPU container):
 | 3-D complex FFT 64³ | ≈ 29 ms |
 | Zel'dovich field 32³ / 64³ | ≈ 58 ms / ≈ 520 ms (once per universe, in the worker) |
 | Big Bang → 13.8 Gyr in 750 logarithmic ticks | ≈ 10 ms total |
-| Single scrub jump Big Bang → 13.8 Gyr | ≈ 6 ms |
+| Single scrub jump Big Bang → 13.8 Gyr, cosmology only | ≈ 6 ms |
+| Scrub Big Bang → 13.8 Gyr with galaxies, 64³ (sub-stepped, ≈ 970 galaxies) | ≈ 175 ms |
 
 Rendering uses one instanced billboard per particle with positions computed on the GPU, so no per-frame uploads.
 Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tree-shaken with deep imports
@@ -127,9 +150,9 @@ Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tr
 ## Roadmap
 
 1. **Foundation and cosmology** (done): engine, mathematics, cosmology, saves, cosmic-mode shell.
-2. **Astrophysics**: galaxies seeded in the cosmic web's knots and filaments, stellar populations from an IMF, stellar
-   evolution tracks, supernovae and element production, protoplanetary disks.
-3. **Planets**: planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
+2. **Astrophysics** (done): nucleosynthesis, halos and galaxies in the cosmic web, stellar populations from an IMF,
+   stellar life stages, supernovae, click-to-inspect galaxies with an HR diagram.
+3. **Planets**: protoplanetary disks, planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
 4. **Chemistry**: all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
    equilibrium, thermodynamics; Three.js molecular laboratory.
 5. **Adventure mode**: first-person exploration with Rapier physics, scanner, sampling, notebook, discovery database.

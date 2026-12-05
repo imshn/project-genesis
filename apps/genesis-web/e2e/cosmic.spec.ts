@@ -53,3 +53,32 @@ test('cosmic web forms by the present epoch and scrubbing back un-forms it', asy
   await expect(page.getByTestId('time-readout')).toContainText('100 Myr', { timeout: 30_000 });
   await expect(page.getByTestId('journal')).not.toContainText('Cosmic web emerges');
 });
+
+test('galaxies form; clicking one shows its stellar population', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('seed-input').fill('galaxy-seed');
+  await page.getByRole('button', { name: /64³/ }).click();
+  await page.getByTestId('create-universe').click();
+  await expect(page.getByTestId('inspector')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { genesis: { seek(t: number): void } }).genesis.seek(13.8e9 * 365.25 * 86400));
+  await expect(page.getByTestId('time-readout')).toContainText('13.80 Gyr', { timeout: 30_000 });
+  await expect(page.getByTestId('inspector')).toContainText('Galaxies (resolved halos)');
+  await page.waitForTimeout(1000);
+  // Find the on-screen position of the most massive galaxy and click it like a user would.
+  const pos = await page.evaluate(() => {
+    const w = window as unknown as { genesisRenderer: { galaxyScreenPosition(id: string): [number, number] | null; galaxyList: { id: string; stellarMass: number }[] } };
+    const list = [...w.genesisRenderer.galaxyList].sort((a, b) => b.stellarMass - a.stellarMass);
+    for (const g of list) {
+      const p = w.genesisRenderer.galaxyScreenPosition(g.id);
+      if (p) return p;
+    }
+    return null;
+  });
+  expect(pos).not.toBeNull();
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  await page.mouse.click(box.x + pos![0], box.y + pos![1]);
+  await expect(page.getByTestId('galaxy-panel')).toBeVisible();
+  await expect(page.getByTestId('hr-diagram')).toBeVisible();
+  await expect(page.getByTestId('galaxy-panel')).toContainText('Main sequence');
+  await page.screenshot({ path: 'test-results/05-galaxy.png' });
+});

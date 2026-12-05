@@ -38,6 +38,9 @@ importers:
       '@babylonjs/core':
         specifier: ^9.38.1
         version: 9.38.1
+      '@genesis/astrophysics':
+        specifier: workspace:*
+        version: link:../../packages/astrophysics
       '@genesis/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -81,6 +84,21 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@24.19.4)
+
+  packages/astrophysics:
+    dependencies:
+      '@genesis/core':
+        specifier: workspace:*
+        version: link:../core
+      '@genesis/cosmology':
+        specifier: workspace:*
+        version: link:../cosmology
+      '@genesis/mathematics':
+        specifier: workspace:*
+        version: link:../mathematics
+      '@genesis/simulation':
+        specifier: workspace:*
+        version: link:../simulation
 
   packages/core:
     dependencies:
@@ -129,6 +147,9 @@ importers:
 
   packages/universe:
     dependencies:
+      '@genesis/astrophysics':
+        specifier: workspace:*
+        version: link:../astrophysics
       '@genesis/core':
         specifier: workspace:*
         version: link:../core

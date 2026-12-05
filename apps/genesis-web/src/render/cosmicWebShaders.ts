@@ -100,3 +100,68 @@ export function registerCosmicWebShaders(): void {
   ShaderStore.ShadersStoreWGSL.cosmicWebVertexShader = WGSL_VERTEX;
   ShaderStore.ShadersStoreWGSL.cosmicWebPixelShader = WGSL_FRAGMENT;
 }
+
+/** Galaxy markers: one billboard per galaxy, position supplied by the CPU (display units). */
+const GAL_GLSL_VERTEX = /* glsl */ `
+precision highp float;
+attribute vec3 position;
+attribute vec3 center;
+attribute vec2 style;
+uniform mat4 view;
+uniform mat4 projection;
+varying vec2 vUV;
+varying float vSel;
+void main(void) {
+  vec4 viewPos = view * vec4(center, 1.0);
+  viewPos.xy += position.xy * style.x;
+  vUV = position.xy;
+  vSel = style.y;
+  gl_Position = projection * viewPos;
+}`;
+const GAL_GLSL_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUV;
+varying float vSel;
+void main(void) {
+  float r = length(vUV);
+  if (r > 1.0) discard;
+  float core = exp(-r * r * 9.0);
+  float ring = vSel * smoothstep(0.78, 0.86, r) * (1.0 - smoothstep(0.92, 1.0, r));
+  vec3 col = vec3(1.0, 0.86, 0.55) * core * 1.6 + vec3(0.5, 0.85, 1.0) * ring;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+const GAL_WGSL_VERTEX = /* wgsl */ `
+attribute position : vec3f;
+attribute center : vec3f;
+attribute style : vec2f;
+uniform view : mat4x4f;
+uniform projection : mat4x4f;
+varying vUV : vec2f;
+varying vSel : f32;
+@vertex
+fn main(input : VertexInputs) -> FragmentInputs {
+  var viewPos : vec4f = uniforms.view * vec4f(vertexInputs.center, 1.0);
+  viewPos = vec4f(viewPos.xy + vertexInputs.position.xy * vertexInputs.style.x, viewPos.zw);
+  vertexOutputs.vUV = vertexInputs.position.xy;
+  vertexOutputs.vSel = vertexInputs.style.y;
+  vertexOutputs.position = uniforms.projection * viewPos;
+}`;
+const GAL_WGSL_FRAGMENT = /* wgsl */ `
+varying vUV : vec2f;
+varying vSel : f32;
+@fragment
+fn main(input : FragmentInputs) -> FragmentOutputs {
+  let r = length(fragmentInputs.vUV);
+  if (r > 1.0) { discard; }
+  let core = exp(-r * r * 9.0);
+  let ring = fragmentInputs.vSel * smoothstep(0.78, 0.86, r) * (1.0 - smoothstep(0.92, 1.0, r));
+  let col = vec3f(1.0, 0.86, 0.55) * core * 1.6 + vec3f(0.5, 0.85, 1.0) * ring;
+  fragmentOutputs.color = vec4f(col, 1.0);
+}`;
+
+export function registerGalaxyShaders(): void {
+  ShaderStore.ShadersStore.galaxyMarkerVertexShader = GAL_GLSL_VERTEX;
+  ShaderStore.ShadersStore.galaxyMarkerPixelShader = GAL_GLSL_FRAGMENT;
+  ShaderStore.ShadersStoreWGSL.galaxyMarkerVertexShader = GAL_WGSL_VERTEX;
+  ShaderStore.ShadersStoreWGSL.galaxyMarkerPixelShader = GAL_WGSL_FRAGMENT;
+}

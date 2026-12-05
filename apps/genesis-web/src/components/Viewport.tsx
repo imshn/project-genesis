@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import { useGenesis } from '../state/store.ts';
 import { createRenderEngine } from '../render/engine.ts';
 import { CosmicWebRenderer } from '../render/CosmicWebRenderer.ts';
+import { simulation } from '../sim/client.ts';
+
+const EMPTY: never[] = [];
 
 /** Hosts the Babylon.js canvas. Re-created only when a new universe field arrives. */
 export function Viewport() {
@@ -22,8 +25,10 @@ export function Viewport() {
       }
       const renderer = new CosmicWebRenderer(engine, kind, field, () => {
         const s = useGenesis.getState();
-        return { growth: s.view?.growthFactor ?? 0, pointSize: s.quality.pointSize, brightness: s.quality.brightness, showBox: s.quality.showBox };
+        return { growth: s.view?.growthFactor ?? 0, galaxies: s.view?.galaxies ?? EMPTY, selectedGalaxy: s.selectedGalaxy, showGalaxies: s.quality.showGalaxies, pointSize: s.quality.pointSize, brightness: s.quality.brightness, showBox: s.quality.showBox };
       });
+      renderer.onPickGalaxy = (id) => id && simulation.inspectGalaxy(id);
+      (window as unknown as { genesisRenderer?: CosmicWebRenderer }).genesisRenderer = renderer;
       useGenesis.getState().set({ renderer: kind });
       let slowFrames = 0;
       let frame = 0;
