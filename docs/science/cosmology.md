@@ -85,3 +85,25 @@ where σ_G(R) = 1 at a = 1. Shell crossing where D λ₁ ≥ 1. Web class = numb
 - Coles, Melott & Shandarin (1993), MNRAS 260, 765.
 - Hahn, Porciani, Carollo & Dekel (2007), MNRAS 375, 489.
 - Linder (2005), PRD 72, 043529.
+
+
+## Particle-mesh N-body gravity
+
+Equations (comoving x in mesh cells, p = a² dx/dt, time unit 1/H₀):
+
+    dx/da = p / (a³ E(a)),   dp/da = −(3/2) Ω_m ∇φ̃ / (a² E(a)),   ∇²φ̃ = δ
+
+- Mass assignment: cloud-in-cell onto mesh nodes at integer positions; particles start at cell centres, half a cell
+  from the nodes. (Starting particles exactly on nodes makes the CIC response one-sided and slowed linear growth by ≈ 35%
+  in our tests.)
+- Poisson: FFT with the discrete-Laplacian Green's function −1/Σ4 sin²(k_i/2); force by central differences; CIC
+  interpolation back to the particles.
+- Time integration: kick–drift–kick leapfrog uniform in ln a (Δln a = 0.1); drift and kick factors ∫da/(a³E) and
+  ∫da/(a²E) by Simpson's rule over each step, so the expansion history (including interventions) enters exactly.
+- Initial conditions: Zel'dovich displacements of the unsmoothed field at a = 0.02, p = a² D f E ψ, with D and f from
+  integrating the linear growth equation in ln a (Mészáros start in the radiation era).
+- Validation (tests): the linear growth history matches the Heath integral to 10⁻⁴; a small plane wave on a 32³ mesh
+  grows at 0.96–1.01 of the linear rate (the discrete operators weaken the force ≈ 1% at that wavelength); total
+  momentum stays ≈ 0; runs are bit-for-bit reproducible; density contrast grows monotonically into the non-linear regime.
+- Interventions: the run is repeated with a piecewise expansion history E(a) (original before the intervention, changed
+  after). Closed universes stop the run before turnaround.

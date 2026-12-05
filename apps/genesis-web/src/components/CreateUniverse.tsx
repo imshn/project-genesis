@@ -27,6 +27,7 @@ const SLIDERS: SliderDef[] = [
 ];
 
 export function CreateUniverse() {
+  const progress = useGenesis((s) => s.progress);
   const draft = useGenesis((s) => s.draftConfig);
   const saves = useGenesis((s) => s.saves);
   const error = useGenesis((s) => s.error);
@@ -166,9 +167,10 @@ export function CreateUniverse() {
           <p className="model-note">
             <KindBadge kind="established" /> Friedmann equations, evaluated live as you move the sliders.
           </p>
-          <button data-testid="create-universe" className="primary big" disabled={!derived.ok} onClick={() => simulation.create(draft)}>
-            Create universe
+          <button data-testid="create-universe" className="primary big" disabled={!derived.ok || !!progress} onClick={() => simulation.create(draft)}>
+            {progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : 'Create universe'}
           </button>
+          {progress && <ProgressBar fraction={progress.fraction} />}
           {error && <p className="error-inline">{error.message}</p>}
           {saves.length > 0 && (
             <>
@@ -189,6 +191,14 @@ export function CreateUniverse() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+export function ProgressBar({ fraction }: { fraction: number }) {
+  return (
+    <div className="progress" role="progressbar" aria-valuenow={Math.round(fraction * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div style={{ width: `${(fraction * 100).toFixed(1)}%` }} />
     </div>
   );
 }

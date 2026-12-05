@@ -25,10 +25,16 @@ class SimulationClient {
     const s = useGenesis.getState();
     switch (msg.type) {
       case 'ready':
-        s.set({ config: msg.config, field: msg.field, interventions: msg.interventions, view: msg.view, journal: [...msg.view.newEvents], screen: 'cosmic', error: null, playing: false });
+        s.set({ progress: null, nbody: msg.field.nbody, config: msg.config, field: msg.field, interventions: msg.interventions, view: msg.view, journal: [...msg.view.newEvents], screen: 'cosmic', error: null, playing: false });
         break;
       case 'view':
         s.applyView(msg.view, msg.eventsFrom, msg.tickMs, msg.playing);
+        break;
+      case 'progress':
+        s.set({ progress: msg.fraction >= 1 ? null : { label: msg.label, fraction: msg.fraction } });
+        break;
+      case 'trajectory':
+        s.set({ nbody: msg.nbody, progress: null });
         break;
       case 'galaxy':
         s.set({ galaxyDetail: msg.detail });
@@ -37,7 +43,7 @@ class SimulationClient {
         void this.persist(msg.file);
         break;
       case 'error':
-        s.set({ error: { message: msg.message, ...(msg.issues ? { issues: msg.issues } : {}) } });
+        s.set({ progress: null, error: { message: msg.message, ...(msg.issues ? { issues: msg.issues } : {}) } });
         break;
     }
   }

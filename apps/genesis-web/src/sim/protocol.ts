@@ -22,6 +22,16 @@ export interface FieldPayload {
   displacement: Float32Array;
   eigenvalues: Float32Array;
   webThreshold: number;
+  /** N-body trajectory snapshots, when the universe uses the particle-mesh solver. */
+  nbody: NBodyPayload | null;
+}
+
+/** Particle-mesh snapshots: displacement per particle (Int16, 1/scale cells), sent once per trajectory. */
+export interface NBodyPayload {
+  version: string;
+  a: Float64Array;
+  scale: number;
+  displacement: Int16Array[];
 }
 
 /** Messages from the worker to the UI thread. */
@@ -29,6 +39,8 @@ export type FromWorker =
   | { type: 'ready'; config: UniverseConfig; field: FieldPayload; interventions: Record<string, InterventionSpec[]>; view: UniverseView }
   | { type: 'view'; view: UniverseView; eventsFrom: number; tickMs: number; playing: boolean }
   | { type: 'saved'; file: SaveFile }
+  | { type: 'progress'; label: string; fraction: number }
+  | { type: 'trajectory'; nbody: NBodyPayload | null }
   | { type: 'galaxy'; detail: GalaxyDetail | null }
   | { type: 'error'; message: string; issues?: readonly string[] };
 

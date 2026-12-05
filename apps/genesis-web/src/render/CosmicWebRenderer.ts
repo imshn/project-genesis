@@ -19,12 +19,15 @@ import { registerCosmicWebShaders, registerGalaxyShaders } from './cosmicWebShad
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
 import type { GalaxySummary } from '@genesis/astrophysics';
+import type { NBodyPayload } from '../sim/protocol.ts';
 import type { RendererKind } from './engine.ts';
 
 const DISPLAY_SIZE = 100; // world units for the box side
 
 export interface RenderInputs {
   growth: number;
+  scaleFactor: number;
+  nbody: NBodyPayload | null;
   galaxies: readonly GalaxySummary[];
   selectedGalaxy: string | null;
   showGalaxies: boolean;
@@ -51,6 +54,13 @@ export class CosmicWebRenderer {
   private galaxySelected: string | null = null;
   private galaxyBuffers: VertexBuffer[] = [];
   private readonly boxSize: number;
+  private psiA: VertexBuffer;
+  private psiB: VertexBuffer;
+  private bufA: Float32Array;
+  private bufB: Float32Array;
+  private nbody: NBodyPayload | null | undefined = undefined;
+  private bracket: [number, number] = [-1, -1];
+  private readonly zeldovich: Float32Array;
   onPickGalaxy: (id: string | null) => void = () => {};
 
   constructor(
@@ -99,7 +109,13 @@ export class CosmicWebRenderer {
     const attr = (data: Float32Array, kindName: string) =>
       this.particles.setVerticesBuffer(new VertexBuffer(engine, data, kindName, { updatable: false, instanced: true, size: 3, stride: 3 }));
     attr(q, 'q');
-    attr(field.displacement, 'psi');
+    this.zeldovich = field.displacement;
+    this.bufA = new Float32Array(3 * count);
+    this.bufB = new Float32Array(3 * count);
+    this.psiA = new VertexBuffer(engine, this.bufA, 'psi', { updatable: true, instanced: true, size: 3, stride: 3 });
+    this.psiB = new VertexBuffer(engine, this.bufB, 'psiB', { updatable: true, instanced: true, size: 3, stride: 3 });
+    this.particles.setVerticesBuffer(this.psiA);
+    this.particles.setVerticesBuffer(this.psiB);
     attr(field.eigenvalues, 'lambda');
     this.particles.forcedInstanceCount = count;
     this.particles.alwaysSelectAsActiveMesh = true; // positions are computed on the GPU
@@ -109,8 +125,8 @@ export class CosmicWebRenderer {
       this.scene,
       'cosmicWeb',
       {
-        attributes: ['position', 'q', 'psi', 'lambda'],
-        uniforms: ['view', 'projection', 'growth', 'boxSize', 'threshold', 'pointSize', 'displayScale', 'brightness'],
+        attributes: ['position', 'q', 'psi', 'psiB', 'lambda'],
+        uniforms: ['view', 'projection', 'growth', 'gA', 'gB', 'boxSize', 'threshold', 'pointSize', 'displayScale', 'brightness'],
         needAlphaBlending: true,
         shaderLanguage: kind === 'WebGPU' ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
       },
@@ -161,11 +177,51 @@ export class CosmicWebRenderer {
       if (inp.galaxies !== this.galaxyList || inp.selectedGalaxy !== this.galaxySelected) this.updateGalaxies(inp.galaxies, inp.selectedGalaxy);
       this.galaxyMesh.isVisible = inp.showGalaxies && this.galaxyList.length > 0;
       this.material.setFloat('growth', inp.growth);
+      this.placeParticles(inp);
       this.material.setFloat('pointSize', inp.pointSize * this.cellDisplay * 0.5);
       // Additive blending: overlap per pixel grows ∝ n, so scale brightness by 32/n.
       this.material.setFloat('brightness', inp.brightness * Math.min(1, 32 / this.gridN));
       this.box.isVisible = inp.showBox;
     });
+  }
+
+  /** Choose Zel'dovich or the two N-body snapshots around the current scale factor. */
+  private placeParticles(inp: RenderInputs): void {
+    if (inp.nbody !== this.nbody) {
+      this.nbody = inp.nbody;
+      this.bracket = [-1, -1];
+      if (!this.nbody) {
+        this.bufA.set(this.zeldovich);
+        this.psiA.update(this.bufA);
+      }
+    }
+    const t = this.nbody;
+    if (!t) {
+      this.material.setFloat('gA', inp.growth);
+      this.material.setFloat('gB', 0);
+      return;
+    }
+    const last = t.a.length - 1;
+    const a = inp.scaleFactor;
+    let i0 = 0, i1 = 0, w = 0, early = 1;
+    if (a <= t.a[0]) early = Math.max(0, a / t.a[0]);
+    else if (a >= t.a[last]) i0 = i1 = last;
+    else {
+      while (t.a[i0 + 1] < a) i0++;
+      i1 = i0 + 1;
+      w = Math.log(a / t.a[i0]) / Math.log(t.a[i1] / t.a[i0]);
+    }
+    const k = this.boxSize / this.gridN / t.scale;
+    const load = (buf: Float32Array, vb: VertexBuffer, idx: number) => {
+      const src = t.displacement[idx];
+      for (let i = 0; i < src.length; i++) buf[i] = src[i] * k;
+      vb.update(buf);
+    };
+    if (this.bracket[0] !== i0) load(this.bufA, this.psiA, i0);
+    if (this.bracket[1] !== i1) load(this.bufB, this.psiB, i1);
+    this.bracket = [i0, i1];
+    this.material.setFloat('gA', early * (1 - w));
+    this.material.setFloat('gB', early * w);
   }
 
   private toDisplay(p: readonly [number, number, number]): Vector3 {

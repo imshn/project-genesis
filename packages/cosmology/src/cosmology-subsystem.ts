@@ -151,6 +151,11 @@ export class CosmologySubsystem implements Subsystem<CosmologyState> {
     return this.state.params;
   }
 
+  /** Expansion parameters changed by interventions (null = original). */
+  get overrides(): { omegaLambda: number; omegaK: number; w: number } | null {
+    return this.state.overrides;
+  }
+
   get friedmann(): FriedmannModel {
     return this.model;
   }

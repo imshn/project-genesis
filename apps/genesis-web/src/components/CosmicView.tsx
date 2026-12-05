@@ -3,6 +3,7 @@ import { formatNumber } from '@genesis/core';
 import { useGenesis } from '../state/store.ts';
 import { simulation } from '../sim/client.ts';
 import { Viewport } from './Viewport.tsx';
+import { ProgressBar } from './CreateUniverse.tsx';
 import { Timeline } from './Timeline.tsx';
 import { SidePanel } from './SidePanel.tsx';
 
@@ -12,6 +13,7 @@ export function CosmicView() {
   const fps = useGenesis((s) => s.fps);
   const renderer = useGenesis((s) => s.renderer);
   const set = useGenesis((s) => s.set);
+  const progress = useGenesis((s) => s.progress);
 
   useEffect(() => {
     void simulation.refreshSaves();
@@ -31,6 +33,12 @@ export function CosmicView() {
   return (
     <div className="cosmic">
       <Viewport />
+      {progress && (
+        <div className="progress-overlay" data-testid="progress-overlay">
+          <p>{progress.label}: re-running gravity for the changed expansion… {Math.round(progress.fraction * 100)}%</p>
+          <ProgressBar fraction={progress.fraction} />
+        </div>
+      )}
       <header className="topbar">
         <div className="brand small">
           <span className="brand-mark" />
