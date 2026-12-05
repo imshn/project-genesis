@@ -38,6 +38,12 @@ importers:
       '@babylonjs/core':
         specifier: ^9.38.1
         version: 9.38.1
+      '@dimforge/rapier3d-compat':
+        specifier: ^0.21.0
+        version: 0.21.0
+      '@genesis/adventure':
+        specifier: workspace:*
+        version: link:../../packages/adventure
       '@genesis/astrophysics':
         specifier: workspace:*
         version: link:../../packages/astrophysics
@@ -99,6 +105,24 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@24.19.4)
+
+  packages/adventure:
+    dependencies:
+      '@genesis/chemistry':
+        specifier: workspace:*
+        version: link:../chemistry
+      '@genesis/core':
+        specifier: workspace:*
+        version: link:../core
+      '@genesis/mathematics':
+        specifier: workspace:*
+        version: link:../mathematics
+      '@genesis/planetary':
+        specifier: workspace:*
+        version: link:../planetary
+      '@genesis/procedural':
+        specifier: workspace:*
+        version: link:../procedural
 
   packages/astrophysics:
     dependencies:
@@ -221,6 +245,9 @@ packages:
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
+
+  '@dimforge/rapier3d-compat@0.21.0':
+    resolution: {integrity: sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -720,6 +747,8 @@ snapshots:
   '@babylonjs/core@9.38.1': {}
 
   '@dimforge/rapier3d-compat@0.12.0': {}
+
+  '@dimforge/rapier3d-compat@0.21.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

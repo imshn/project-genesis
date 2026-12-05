@@ -45,6 +45,8 @@ interface GenesisState {
   selectedPlanet: number | null;
   /** Years of system time per real second in the system view. */
   systemSpeed: number;
+  /** Index of the planet being explored in adventure mode. */
+  landing: number | null;
   /** Screen to return to when leaving the chemistry lab. */
   labReturn: Screen;
   quality: QualitySettings;
@@ -55,6 +57,7 @@ interface GenesisState {
 export const useGenesis = create<GenesisState>((set) => ({
   screen: 'create',
   labReturn: 'cosmic',
+  landing: null,
   draftConfig: defaultUniverseConfig(randomSeed()),
   config: null,
   field: null,

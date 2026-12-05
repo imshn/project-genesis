@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { quantity } from '@genesis/core';
 import { planetQuantities, type Planet, type PlanetarySystem } from '@genesis/planetary';
 import { PlanetSurface } from '@genesis/procedural';
+import { canLandOn } from '@genesis/adventure';
 import { useGenesis } from '../state/store.ts';
 import { simulation } from '../sim/client.ts';
 import { createRenderEngine } from '../render/engine.ts';
@@ -120,18 +121,26 @@ function SystemPanel({ system }: { system: PlanetarySystem }) {
             </li>
           ))}
         </ul>
-        {p && <PlanetDetail planet={p} />}
+        {p && <PlanetDetail planet={p} index={selected!} />}
       </div>
     </aside>
   );
 }
 
-function PlanetDetail({ planet }: { planet: Planet }) {
+function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
   const q = planetQuantities(planet);
+  const set = useGenesis((s) => s.set);
   return (
     <div data-testid="planet-detail">
       <h3>{planet.name}</h3>
       <PlanetPortrait planet={planet} />
+      {canLandOn(planet) ? (
+        <button className="primary land-btn" data-testid="land" onClick={() => set({ screen: 'surface', landing: index })}>
+          Land and explore
+        </button>
+      ) : (
+        <p className="muted small">No solid surface to land on.</p>
+      )}
       <p className="muted small">
         {COMPOSITION_LABEL[planet.composition]}
         {planet.atmosphere ? ', keeps an atmosphere' : ', no lasting atmosphere'}
