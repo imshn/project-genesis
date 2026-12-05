@@ -47,6 +47,9 @@ importers:
       '@genesis/astrophysics':
         specifier: workspace:*
         version: link:../../packages/astrophysics
+      '@genesis/biology':
+        specifier: workspace:*
+        version: link:../../packages/biology
       '@genesis/chemistry':
         specifier: workspace:*
         version: link:../../packages/chemistry
@@ -138,6 +141,18 @@ importers:
       '@genesis/simulation':
         specifier: workspace:*
         version: link:../simulation
+
+  packages/biology:
+    dependencies:
+      '@genesis/core':
+        specifier: workspace:*
+        version: link:../core
+      '@genesis/mathematics':
+        specifier: workspace:*
+        version: link:../mathematics
+      '@genesis/planetary':
+        specifier: workspace:*
+        version: link:../planetary
 
   packages/chemistry:
     dependencies:

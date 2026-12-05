@@ -15,6 +15,7 @@
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@genesis/adventure": "workspace:*",
     "@genesis/astrophysics": "workspace:*",
+    "@genesis/biology": "workspace:*",
     "@genesis/chemistry": "workspace:*",
     "@genesis/core": "workspace:*",
     "@genesis/cosmology": "workspace:*",

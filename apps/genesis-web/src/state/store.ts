@@ -5,7 +5,7 @@ import { defaultUniverseConfig, type UniverseConfig, type UniverseView } from '@
 import type { PlanetarySystem } from '@genesis/planetary';
 import type { FieldPayload, GalaxyDetail, NBodyPayload } from '../sim/protocol.ts';
 
-export type Screen = 'create' | 'cosmic' | 'system' | 'lab' | 'surface';
+export type Screen = 'create' | 'cosmic' | 'system' | 'lab' | 'surface' | 'life';
 export type Panel = 'inspector' | 'galaxy' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
 
 export interface QualitySettings {
@@ -47,6 +47,8 @@ interface GenesisState {
   systemSpeed: number;
   /** Index of the planet being explored in adventure mode. */
   landing: number | null;
+  /** Index of the planet whose biosphere is being simulated. */
+  life: number | null;
   /** Screen to return to when leaving the chemistry lab. */
   labReturn: Screen;
   quality: QualitySettings;
@@ -58,6 +60,7 @@ export const useGenesis = create<GenesisState>((set) => ({
   screen: 'create',
   labReturn: 'cosmic',
   landing: null,
+  life: null,
   draftConfig: defaultUniverseConfig(randomSeed()),
   config: null,
   field: null,
