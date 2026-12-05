@@ -149,3 +149,18 @@ small, .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .progress > div { height: 100%; background: linear-gradient(90deg, #6fb3ff, #ffd28a); transition: width 0.2s; }
 .progress-overlay { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); z-index: 5; background: rgba(8, 11, 20, 0.88); border: 1px solid #263047; border-radius: 10px; padding: 12px 18px; width: min(420px, 90vw); font-size: 13px; }
 .progress-overlay p { margin: 0 0 4px; }
+
+.loading-system { position: absolute; inset: 0; display: grid; place-items: center; color: #8a93a8; }
+.system-hint { position: absolute; left: 20px; bottom: 18px; font-size: 12px; color: #7d879c; max-width: 420px; }
+.planet-list { list-style: none; padding: 0; margin: 4px 0 10px; font-size: 13px; }
+.planet-list li { margin: 2px 0; }
+.planet-list .link { text-align: left; width: 100%; padding: 4px 6px; border-radius: 6px; }
+.planet-list .link.active { background: #17203a; }
+.planet-list .hab { color: #6fdc8c; font-size: 11px; }
+.planet-list .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #888; }
+.dot.kind-temperate { background: #3f8f5a; } .dot.kind-lava { background: #e0602a; } .dot.kind-desert { background: #c9955a; }
+.dot.kind-frozen, .dot.kind-icy { background: #cfe0ee; } .dot.kind-airless { background: #8d8984; }
+.dot.kind-gas-giant { background: #d8b98f; } .dot.kind-ice-giant { background: #79b4e0; }
+.portrait { display: block; margin: 6px auto; }
+.star-list { list-style: none; padding: 0; font-size: 12px; }
+.star-list li { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px solid #161c2c; }

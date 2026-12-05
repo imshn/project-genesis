@@ -5,7 +5,7 @@ import { SimulationEngine } from '@genesis/simulation';
 import { CosmologySubsystem, StructureSubsystem, PLANCK_2018 } from '@genesis/cosmology';
 import {
   primordialAbundances, imfIntegral, imfMeanMass, sampleKroupa, mainSequenceLuminosity, mainSequenceRadiusTemperature,
-  mainSequenceLifetimeGyr, stellarState, T_SUN, stellarMassFromHalo, closedBoxMetallicity, GalaxySubsystem, SN_PER_SOLAR_MASS,
+  mainSequenceLifetimeGyr, stellarState, T_SUN, stellarMassFromHalo, closedBoxMetallicity, massMetallicity, Z_SUN, GalaxySubsystem, SN_PER_SOLAR_MASS,
 } from '../src/index.ts';
 
 describe('Big Bang nucleosynthesis (Steigman 2007 fits)', () => {
@@ -106,6 +106,13 @@ describe('galaxy formation', () => {
   it('closed box: Z = p ln(1/μ)', () => {
     expect(closedBoxMetallicity(1)).toBe(0);
     expect(closedBoxMetallicity(Math.exp(-1))).toBeCloseTo(0.02, 12);
+  });
+  it('mass–metallicity relation (Andrews & Martini 2013): ~solar for Milky-Way-mass galaxies, lower for dwarfs and at high z', () => {
+    const mw = massMetallicity(6e10, 0) / Z_SUN;
+    expect(mw).toBeGreaterThan(0.9);
+    expect(mw).toBeLessThan(1.5);
+    expect(massMetallicity(1e8, 0)).toBeLessThan(0.4 * Z_SUN);
+    expect(massMetallicity(6e10, 2)).toBeLessThan(massMetallicity(6e10, 0));
   });
   it('halos form, galaxies get entities and events, deterministically', () => {
     const run = () => {
