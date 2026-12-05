@@ -97,6 +97,49 @@ export class IndexedDbSaveStore implements SaveStore {
 }
 
 /** Use IndexedDB when available, otherwise memory. */
+/**
+ * IndexedDB when it works, otherwise memory. Some embedding contexts (sandboxed frames, private
+ * windows) expose `indexedDB` but refuse to open it; the first failure switches to memory for the
+ * rest of the session so saving still works (without persistence).
+ */
+export class FallbackSaveStore implements SaveStore {
+  private active: SaveStore;
+  private readonly memory = new MemorySaveStore();
+  persistent: boolean;
+  constructor(primary: SaveStore | null) {
+    this.active = primary ?? this.memory;
+    this.persistent = primary !== null;
+  }
+  private async run<T>(f: (s: SaveStore) => Promise<T>): Promise<T> {
+    if (this.active === this.memory) return f(this.memory);
+    try {
+      return await f(this.active);
+    } catch {
+      this.active = this.memory;
+      this.persistent = false;
+      return f(this.memory);
+    }
+  }
+  list(): Promise<SaveSummary[]> {
+    return this.run((s) => s.list());
+  }
+  load(id: string): Promise<SaveFile> {
+    return this.run((s) => s.load(id));
+  }
+  save(file: SaveFile): Promise<void> {
+    return this.run((s) => s.save(file));
+  }
+  remove(id: string): Promise<void> {
+    return this.run((s) => s.remove(id));
+  }
+}
+
 export function createSaveStore(): SaveStore {
-  return typeof indexedDB !== 'undefined' ? new IndexedDbSaveStore() : new MemorySaveStore();
+  let idb: SaveStore | null = null;
+  try {
+    if (typeof indexedDB !== 'undefined') idb = new IndexedDbSaveStore();
+  } catch {
+    idb = null;
+  }
+  return new FallbackSaveStore(idb);
 }
