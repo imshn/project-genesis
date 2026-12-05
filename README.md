@@ -150,6 +150,14 @@ model; terrain shape is procedural (labelled fictional) and sample compositions 
 (heightfield + kinematic character controller) with the planet's own surface gravity. Collected samples and landings go
 into a notebook backed by an IndexedDB discovery database. Details: [docs/science/adventure.md](docs/science/adventure.md).
 
+## Biology and evolution (Milestone 6)
+
+For any rocky or icy planet the life screen checks the conditions three origin-of-life hypotheses need (warm ponds,
+hydrothermal vents, ice) without inventing a probability. Seeding life is a labelled fictional action; after that an
+agent-based ecosystem runs in a Web Worker: organisms carry seven mutating genes, pay metabolic costs from Kleiber's
+law and the metabolic theory of ecology, photosynthesise or hunt, and reproduce. Adaptation, predators and new species
+emerge; a family tree and population chart track them. Details: [docs/science/biology.md](docs/science/biology.md).
+
 ## Scientific assumptions
 
 - Homogeneous, isotropic FLRW background; general relativity; constant dark-energy equation of state.
@@ -203,7 +211,7 @@ Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tr
 4. **Chemistry** (done): all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
    equilibrium, thermodynamics; Three.js molecular laboratory.
 5. **Adventure mode** (done): first-person exploration with Rapier physics, scanner, sampling, notebook, discovery database.
-6. **Biology and evolution**: prebiotic chemistry hypotheses, genomes, metabolism, agent-based ecosystems, speciation.
+6. **Biology and evolution** (done): prebiotic chemistry hypotheses, genomes, metabolism, agent-based ecosystems, speciation.
 
 ## License
 

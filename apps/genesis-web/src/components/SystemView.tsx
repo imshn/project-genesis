@@ -3,6 +3,7 @@ import { quantity } from '@genesis/core';
 import { planetQuantities, type Planet, type PlanetarySystem } from '@genesis/planetary';
 import { PlanetSurface } from '@genesis/procedural';
 import { canLandOn } from '@genesis/adventure';
+import { prebioticHypotheses, lifePossible } from '@genesis/biology';
 import { useGenesis } from '../state/store.ts';
 import { simulation } from '../sim/client.ts';
 import { createRenderEngine } from '../render/engine.ts';
@@ -130,6 +131,7 @@ function SystemPanel({ system }: { system: PlanetarySystem }) {
 function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
   const q = planetQuantities(planet);
   const set = useGenesis((s) => s.set);
+  const system = useGenesis((s) => s.system)!;
   return (
     <div data-testid="planet-detail">
       <h3>{planet.name}</h3>
@@ -140,6 +142,11 @@ function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
         </button>
       ) : (
         <p className="muted small">No solid surface to land on.</p>
+      )}
+      {canLandOn(planet) && (
+        <button className="ghost life-btn" data-testid="open-life" onClick={() => set({ screen: 'life', life: index })}>
+          {lifePossible(prebioticHypotheses(planet, system.star)) ? 'Could life start here? (conditions met)' : 'Could life start here?'}
+        </button>
       )}
       <p className="muted small">
         {COMPOSITION_LABEL[planet.composition]}

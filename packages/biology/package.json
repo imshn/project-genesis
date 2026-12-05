@@ -1,0 +1,16 @@
+{
+  "name": "@genesis/biology",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prebiotic-chemistry hypotheses, genomes, metabolism, agent-based ecosystems, evolution and speciation",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@genesis/core": "workspace:*",
+    "@genesis/mathematics": "workspace:*",
+    "@genesis/planetary": "workspace:*"
+  }
+}
