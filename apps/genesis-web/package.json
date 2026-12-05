@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@genesis/adventure": "workspace:*",
     "@genesis/astrophysics": "workspace:*",
     "@genesis/chemistry": "workspace:*",
     "@genesis/core": "workspace:*",
