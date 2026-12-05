@@ -50,6 +50,12 @@ export interface Subsystem<S = unknown> {
   /** Advance by dt seconds (dt may be negative only if `reversible` is true). */
   step(ctx: StepContext, dt: number): void;
   readonly reversible?: boolean;
+  /**
+   * Largest forward step (seconds) this subsystem can take from its current state without losing
+   * accuracy. The engine splits long jumps (timeline scrubbing) into sub-steps no larger than this,
+   * so seeking and playing produce the same history. Omit for "no limit".
+   */
+  maxStep?(): number;
   snapshot(): S;
   restore(state: S): void;
   /** Observable quantities with provenance, for inspectors. */

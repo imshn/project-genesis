@@ -1,6 +1,7 @@
 import { GYR, type Quantity } from '@genesis/core';
 import { SimulationEngine, type Diagnostic, type SimEvent } from '@genesis/simulation';
 import { CosmologySubsystem, StructureSubsystem } from '@genesis/cosmology';
+import { GalaxySubsystem, NucleosynthesisSubsystem, type GalaxySummary } from '@genesis/astrophysics';
 import { buildSaveFile, applySaveFile, type SaveFile } from '@genesis/storage';
 import { universeConfigSchema, type UniverseConfig } from './config.ts';
 
@@ -14,11 +15,15 @@ export class Universe {
   readonly engine: SimulationEngine;
   readonly cosmology: CosmologySubsystem;
   readonly structure: StructureSubsystem;
+  readonly nucleosynthesis: NucleosynthesisSubsystem;
+  readonly galaxies: GalaxySubsystem;
 
   constructor(readonly config: UniverseConfig) {
     universeConfigSchema.parse(config);
     this.cosmology = new CosmologySubsystem(config.cosmology, config.aStart);
     this.structure = new StructureSubsystem(this.cosmology, config.structure);
+    this.nucleosynthesis = new NucleosynthesisSubsystem(this.cosmology);
+    this.galaxies = new GalaxySubsystem(this.cosmology, this.structure);
     const t0 = this.cosmology.startTimeSeconds;
     this.engine = new SimulationEngine({
       seed: config.seed,
@@ -29,7 +34,7 @@ export class Universe {
       checkpointInterval: 20,
       maxCheckpoints: 400,
     });
-    this.engine.register(this.cosmology).register(this.structure);
+    this.engine.register(this.cosmology).register(this.nucleosynthesis).register(this.structure).register(this.galaxies);
     this.engine.start();
   }
 
@@ -52,6 +57,7 @@ export class Universe {
       diagnostics: this.engine.diagnostics(),
       newEvents: this.engine.history.all().slice(sinceEvent),
       eventCount: this.engine.history.length,
+      galaxies: this.galaxies.summaries(),
     };
   }
 
@@ -81,4 +87,6 @@ export interface UniverseView {
   diagnostics: Diagnostic[];
   newEvents: readonly SimEvent[];
   eventCount: number;
+  /** Live galaxies (comoving positions in h⁻¹ Mpc). */
+  galaxies: GalaxySummary[];
 }

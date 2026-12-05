@@ -3,9 +3,11 @@ import { formatSeconds, MODEL_KINDS, MODEL_KIND_DESCRIPTIONS } from '@genesis/co
 import { useGenesis, type Panel } from '../state/store.ts';
 import { simulation } from '../sim/client.ts';
 import { KindBadge, QuantityRow } from './QuantityRow.tsx';
+import { GalaxyPanel } from './GalaxyPanel.tsx';
 
 const TABS: { id: Panel; label: string }[] = [
   { id: 'inspector', label: 'Inspect' },
+  { id: 'galaxy', label: 'Galaxy' },
   { id: 'journal', label: 'Journal' },
   { id: 'interventions', label: 'Intervene' },
   { id: 'diagnostics', label: 'Diagnostics' },
@@ -41,6 +43,22 @@ const STRUCT_LABELS: Record<string, string> = {
   linearDeltaRms: 'RMS linear δ (cell)',
 };
 
+const BBN_LABELS: Record<string, string> = {
+  eta10: 'Baryon-to-photon ratio η₁₀',
+  heliumMassFraction: 'Helium-4 mass fraction Y_p',
+  deuteriumToHydrogen: 'D/H',
+  lithium7ToHydrogen: '⁷Li/H',
+};
+
+const GAL_LABELS: Record<string, string> = {
+  galaxies: 'Galaxies (resolved halos)',
+  mergers: 'Halo mergers so far',
+  collapsedFraction: 'Mass in halos',
+  stellarMassDensity: 'Stellar mass density',
+  supernovae: 'Core-collapse supernovae',
+  meanMetallicity: 'Mean stellar metallicity',
+};
+
 export function SidePanel() {
   const panel = useGenesis((s) => s.panel);
   const set = useGenesis((s) => s.set);
@@ -61,6 +79,7 @@ export function SidePanel() {
           </nav>
           <div className="side-body">
             {panel === 'inspector' && <Inspector />}
+            {panel === 'galaxy' && <GalaxyPanel />}
             {panel === 'journal' && <Journal />}
             {panel === 'interventions' && <Interventions />}
             {panel === 'diagnostics' && <Diagnostics />}
@@ -77,12 +96,18 @@ function Inspector() {
   if (!view) return null;
   const c = view.observables.cosmology;
   const st = view.observables.structure;
+  const bbn = view.observables.nucleosynthesis;
+  const gal = view.observables.galaxies;
   return (
     <div data-testid="inspector">
       <h3>Background cosmology</h3>
       {Object.entries(COSMO_LABELS).map(([k, label]) => c[k] && <QuantityRow key={k} label={label} q={c[k]} />)}
       <h3>Large-scale structure</h3>
       {Object.entries(STRUCT_LABELS).map(([k, label]) => st[k] && <QuantityRow key={k} label={label} q={st[k]} />)}
+      <h3>Primordial nucleosynthesis</h3>
+      {Object.entries(BBN_LABELS).map(([k, label]) => bbn?.[k] && <QuantityRow key={k} label={label} q={bbn[k]} />)}
+      <h3>Galaxies and stars</h3>
+      {Object.entries(GAL_LABELS).map(([k, label]) => gal?.[k] && <QuantityRow key={k} label={label} q={gal[k]} />)}
       <details className="legend">
         <summary>What do the badges mean?</summary>
         {MODEL_KINDS.map((k) => (

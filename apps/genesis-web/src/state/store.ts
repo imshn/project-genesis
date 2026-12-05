@@ -2,10 +2,10 @@ import { create } from 'zustand';
 import type { SimEvent, InterventionSpec } from '@genesis/simulation';
 import type { SaveSummary } from '@genesis/storage';
 import { defaultUniverseConfig, type UniverseConfig, type UniverseView } from '@genesis/universe';
-import type { FieldPayload } from '../sim/protocol.ts';
+import type { FieldPayload, GalaxyDetail } from '../sim/protocol.ts';
 
 export type Screen = 'create' | 'cosmic';
-export type Panel = 'inspector' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
+export type Panel = 'inspector' | 'galaxy' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
 
 export interface QualitySettings {
   /** Billboard size in world units. */
@@ -17,6 +17,7 @@ export interface QualitySettings {
   /** Prefer WebGPU when the browser supports it. */
   preferWebGPU: boolean;
   showBox: boolean;
+  showGalaxies: boolean;
 }
 
 interface GenesisState {
@@ -34,6 +35,8 @@ interface GenesisState {
   panel: Panel;
   error: { message: string; issues?: readonly string[] } | null;
   saves: SaveSummary[];
+  selectedGalaxy: string | null;
+  galaxyDetail: GalaxyDetail | null;
   quality: QualitySettings;
   set(partial: Partial<GenesisState>): void;
   applyView(view: UniverseView, eventsFrom: number, tickMs: number, playing: boolean): void;
@@ -54,7 +57,9 @@ export const useGenesis = create<GenesisState>((set) => ({
   panel: 'inspector',
   error: null,
   saves: [],
-  quality: { pointSize: 0.6, brightness: 1, hardwareScaling: 1, preferWebGPU: true, showBox: true },
+  selectedGalaxy: null,
+  galaxyDetail: null,
+  quality: { pointSize: 0.6, brightness: 1, hardwareScaling: 1, preferWebGPU: true, showBox: true, showGalaxies: true },
   set: (partial) => set(partial),
   applyView: (view, eventsFrom, tickMs, playing) =>
     set((s) => ({ view, tickMs, playing, journal: s.journal.slice(0, eventsFrom).concat(view.newEvents) })),

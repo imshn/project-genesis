@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { GenesisError, ValidationError } from '@genesis/core';
+import { GYR, GenesisError, ValidationError } from '@genesis/core';
 import { migrateAndValidate } from '@genesis/storage';
 import { Universe } from '@genesis/universe';
 import type { FromWorker, ToWorker } from './protocol.ts';
@@ -105,6 +105,17 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
           publish();
         }
         break;
+      case 'inspectGalaxy': {
+        if (!universe) break;
+        const summary = universe.galaxies.summaries().find((g) => g.id === msg.id);
+        if (!summary) {
+          post({ type: 'galaxy', detail: null });
+          break;
+        }
+        const stars = universe.galaxies.samplePopulation(summary.id, 2500, universe.config.seed);
+        post({ type: 'galaxy', detail: { summary, ageGyr: (universe.timeSeconds - summary.formedAt) / GYR, stars } });
+        break;
+      }
       case 'save':
         if (universe) post({ type: 'saved', file: universe.toSave(msg.id, msg.name) });
         break;

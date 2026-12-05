@@ -30,6 +30,9 @@ class SimulationClient {
       case 'view':
         s.applyView(msg.view, msg.eventsFrom, msg.tickMs, msg.playing);
         break;
+      case 'galaxy':
+        s.set({ galaxyDetail: msg.detail });
+        break;
       case 'saved':
         void this.persist(msg.file);
         break;
@@ -56,6 +59,10 @@ class SimulationClient {
   }
   intervene(subsystem: string, key: string, value: number): void {
     this.send({ type: 'intervene', subsystem, key, value });
+  }
+  inspectGalaxy(id: string): void {
+    useGenesis.getState().set({ selectedGalaxy: id, panel: 'galaxy', galaxyDetail: null });
+    this.send({ type: 'inspectGalaxy', id });
   }
   save(name: string): void {
     this.send({ type: 'save', id: `save-${Date.now().toString(36)}`, name });

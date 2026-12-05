@@ -15,13 +15,19 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { FieldPayload } from '../sim/protocol.ts';
-import { registerCosmicWebShaders } from './cosmicWebShaders.ts';
+import { registerCosmicWebShaders, registerGalaxyShaders } from './cosmicWebShaders.ts';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
+import type { GalaxySummary } from '@genesis/astrophysics';
 import type { RendererKind } from './engine.ts';
 
 const DISPLAY_SIZE = 100; // world units for the box side
 
 export interface RenderInputs {
   growth: number;
+  galaxies: readonly GalaxySummary[];
+  selectedGalaxy: string | null;
+  showGalaxies: boolean;
   pointSize: number;
   brightness: number;
   showBox: boolean;
@@ -40,6 +46,12 @@ export class CosmicWebRenderer {
   private camera: ArcRotateCamera;
   private readonly cellDisplay: number;
   private readonly gridN: number;
+  private galaxyMesh: Mesh;
+  private galaxyList: readonly GalaxySummary[] = [];
+  private galaxySelected: string | null = null;
+  private galaxyBuffers: VertexBuffer[] = [];
+  private readonly boxSize: number;
+  onPickGalaxy: (id: string | null) => void = () => {};
 
   constructor(
     engine: AbstractEngine,
@@ -48,6 +60,8 @@ export class CosmicWebRenderer {
     private readonly inputs: () => RenderInputs,
   ) {
     registerCosmicWebShaders();
+    registerGalaxyShaders();
+    this.boxSize = field.boxSize;
     this.scene = new Scene(engine);
     this.scene.clearColor = new Color4(0.012, 0.016, 0.035, 1);
     this.scene.skipPointerMovePicking = true;
@@ -122,14 +136,95 @@ export class CosmicWebRenderer {
     this.box.alpha = 0.45;
     this.box.isPickable = false;
 
+    this.galaxyMesh = new Mesh('galaxies', this.scene);
+    quad.applyToMesh(this.galaxyMesh);
+    const gmat = new ShaderMaterial('galaxy-mat', this.scene, 'galaxyMarker', {
+      attributes: ['position', 'center', 'style'],
+      uniforms: ['view', 'projection'],
+      needAlphaBlending: true,
+      shaderLanguage: kind === 'WebGPU' ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
+    });
+    gmat.backFaceCulling = false;
+    gmat.disableDepthWrite = true;
+    gmat.alphaMode = Constants.ALPHA_ONEONE;
+    this.galaxyMesh.material = gmat;
+    this.galaxyMesh.alwaysSelectAsActiveMesh = true;
+    this.galaxyMesh.isVisible = false;
+
+    this.scene.onPointerObservable.add((info) => {
+      if (info.type !== PointerEventTypes.POINTERTAP) return;
+      this.onPickGalaxy(this.pickGalaxy(this.scene.pointerX, this.scene.pointerY));
+    });
+
     this.scene.onBeforeRenderObservable.add(() => {
       const inp = this.inputs();
+      if (inp.galaxies !== this.galaxyList || inp.selectedGalaxy !== this.galaxySelected) this.updateGalaxies(inp.galaxies, inp.selectedGalaxy);
+      this.galaxyMesh.isVisible = inp.showGalaxies && this.galaxyList.length > 0;
       this.material.setFloat('growth', inp.growth);
       this.material.setFloat('pointSize', inp.pointSize * this.cellDisplay * 0.5);
       // Additive blending: overlap per pixel grows ∝ n, so scale brightness by 32/n.
       this.material.setFloat('brightness', inp.brightness * Math.min(1, 32 / this.gridN));
       this.box.isVisible = inp.showBox;
     });
+  }
+
+  private toDisplay(p: readonly [number, number, number]): Vector3 {
+    const k = DISPLAY_SIZE / this.boxSize;
+    return new Vector3((p[0] - this.boxSize / 2) * k, (p[1] - this.boxSize / 2) * k, (p[2] - this.boxSize / 2) * k);
+  }
+
+  private updateGalaxies(list: readonly GalaxySummary[], selected: string | null): void {
+    this.galaxyList = list;
+    this.galaxySelected = selected;
+    for (const b of this.galaxyBuffers) b.dispose();
+    this.galaxyBuffers = [];
+    if (!list.length) return;
+    const centers = new Float32Array(list.length * 3);
+    const style = new Float32Array(list.length * 2);
+    list.forEach((g, i) => {
+      const d = this.toDisplay(g.position);
+      centers.set([d.x, d.y, d.z], 3 * i);
+      const size = 0.6 + 0.35 * Math.max(0, Math.log10(Math.max(g.stellarMass, 1)) - 9);
+      style.set([g.id === selected ? size * 2.2 : size, g.id === selected ? 1 : 0], 2 * i);
+    });
+    const engine = this.scene.getEngine();
+    const c = new VertexBuffer(engine, centers, 'center', { updatable: false, instanced: true, size: 3, stride: 3 });
+    const s = new VertexBuffer(engine, style, 'style', { updatable: false, instanced: true, size: 2, stride: 2 });
+    this.galaxyMesh.setVerticesBuffer(c);
+    this.galaxyMesh.setVerticesBuffer(s);
+    this.galaxyBuffers = [c, s];
+    this.galaxyMesh.forcedInstanceCount = list.length;
+  }
+
+  /** Screen position (CSS px, canvas-relative) of a galaxy, or null when behind the camera. Used by tests. */
+  galaxyScreenPosition(id: string): [number, number] | null {
+    const g = this.galaxyList.find((x) => x.id === id);
+    if (!g) return null;
+    const engine = this.scene.getEngine();
+    const w = engine.getRenderWidth();
+    const h = engine.getRenderHeight();
+    const scale = w / engine.getRenderingCanvasClientRect()!.width;
+    const p = Vector3.Project(this.toDisplay(g.position), Matrix.IdentityReadOnly, this.scene.getTransformMatrix(), this.camera.viewport.toGlobal(w, h));
+    return p.z < 0 || p.z > 1 ? null : [p.x / scale, p.y / scale];
+  }
+
+  /** CPU picking: nearest projected galaxy within 16 px of the pointer. */
+  pickGalaxy(x: number, y: number): string | null {
+    const engine = this.scene.getEngine();
+    const w = engine.getRenderWidth();
+    const h = engine.getRenderHeight();
+    const scaleX = w / engine.getRenderingCanvasClientRect()!.width;
+    const vp = this.camera.viewport.toGlobal(w, h);
+    const transform = this.scene.getTransformMatrix();
+    let best: string | null = null;
+    let bestD = 16 * scaleX;
+    for (const g of this.galaxyList) {
+      const p = Vector3.Project(this.toDisplay(g.position), Matrix.IdentityReadOnly, transform, vp);
+      if (p.z < 0 || p.z > 1) continue;
+      const d = Math.hypot(p.x - x * scaleX, p.y - y * scaleX);
+      if (d < bestD) [best, bestD] = [g.id, d];
+    }
+    return best;
   }
 
   render(): void {
