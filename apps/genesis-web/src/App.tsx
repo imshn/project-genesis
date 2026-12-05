@@ -1,0 +1,29 @@
+import { useGenesis } from './state/store.ts';
+import { CreateUniverse } from './components/CreateUniverse.tsx';
+import { CosmicView } from './components/CosmicView.tsx';
+
+export function App() {
+  const screen = useGenesis((s) => s.screen);
+  const error = useGenesis((s) => s.error);
+  const set = useGenesis((s) => s.set);
+  return (
+    <>
+      {screen === 'create' ? <CreateUniverse /> : <CosmicView />}
+      {error && screen !== 'create' && (
+        <div className="toast" role="alert">
+          <strong>{error.message}</strong>
+          {error.issues && (
+            <ul>
+              {error.issues.slice(0, 5).map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
+          )}
+          <button className="ghost small" onClick={() => set({ error: null })}>
+            Dismiss
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

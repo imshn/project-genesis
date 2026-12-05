@@ -1,0 +1,115 @@
+/// <reference lib="webworker" />
+import { GenesisError, ValidationError } from '@genesis/core';
+import { migrateAndValidate } from '@genesis/storage';
+import { Universe } from '@genesis/universe';
+import type { FromWorker, ToWorker } from './protocol.ts';
+
+/**
+ * Simulation worker: owns the one authoritative Universe. The UI thread never simulates;
+ * it renders the views this worker publishes. Ticks are driven by a fixed-rate loop here,
+ * independent of the render frame rate.
+ */
+const TICK_INTERVAL_MS = 1000 / 30;
+
+let universe: Universe | null = null;
+let playing = false;
+let sentEvents = 0;
+let lastTickMs = 0;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+const post = (msg: FromWorker, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(msg, transfer);
+
+function publish(): void {
+  if (!universe) return;
+  const from = Math.min(sentEvents, universe.engine.history.length);
+  const view = universe.view(from);
+  sentEvents = view.eventCount;
+  post({ type: 'view', view, eventsFrom: from, tickMs: lastTickMs, playing });
+}
+
+function loop(): void {
+  if (!universe || !playing) return;
+  const t0 = performance.now();
+  try {
+    universe.engine.step();
+  } catch (e) {
+    playing = false;
+    reportError(e);
+  }
+  lastTickMs = performance.now() - t0;
+  const clock = universe.engine.clock('cosmic');
+  if (universe.cosmology.ended || clock.time >= clock.bounds[1]) playing = false;
+  publish();
+}
+
+function ready(u: Universe): void {
+  universe = u;
+  sentEvents = 0;
+  const f = u.structure.field;
+  // Copy so the subsystem keeps its own arrays; the copies are transferred zero-copy.
+  const displacement = f.displacement.slice();
+  const eigenvalues = f.eigenvalues.slice();
+  const view = u.view(0);
+  sentEvents = view.eventCount;
+  post(
+    {
+      type: 'ready',
+      config: u.config,
+      field: { n: f.n, boxSize: f.boxSize, displacement, eigenvalues, webThreshold: u.structure.config.webThreshold },
+      interventions: { cosmology: u.cosmology.interventions() },
+      view,
+    },
+    [displacement.buffer, eigenvalues.buffer],
+  );
+  timer ??= setInterval(loop, TICK_INTERVAL_MS);
+}
+
+function reportError(e: unknown): void {
+  if (e instanceof ValidationError) post({ type: 'error', message: e.message, issues: e.issues });
+  else if (e instanceof GenesisError || e instanceof Error) post({ type: 'error', message: e.message });
+  else post({ type: 'error', message: String(e) });
+}
+
+self.onmessage = (ev: MessageEvent<ToWorker>) => {
+  const msg = ev.data;
+  try {
+    switch (msg.type) {
+      case 'create':
+        playing = false;
+        ready(new Universe(msg.config));
+        break;
+      case 'load':
+        playing = false;
+        ready(Universe.fromSave(migrateAndValidate(msg.file)));
+        break;
+      case 'play':
+        playing = true;
+        break;
+      case 'pause':
+        playing = false;
+        publish();
+        break;
+      case 'setRate':
+        universe?.engine.enqueue({ type: 'setRate', clock: 'cosmic', rate: msg.rate, mode: msg.mode });
+        break;
+      case 'seek':
+        if (universe) {
+          universe.engine.seek('cosmic', msg.timeSeconds);
+          publish();
+        }
+        break;
+      case 'intervene':
+        universe?.engine.enqueue({ type: 'intervene', subsystem: msg.subsystem, key: msg.key, value: msg.value });
+        if (!playing && universe) {
+          universe.engine.step();
+          publish();
+        }
+        break;
+      case 'save':
+        if (universe) post({ type: 'saved', file: universe.toSave(msg.id, msg.name) });
+        break;
+    }
+  } catch (e) {
+    reportError(e);
+  }
+};

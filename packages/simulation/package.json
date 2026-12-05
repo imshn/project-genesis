@@ -1,0 +1,12 @@
+{
+  "name": "@genesis/simulation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic simulation engine: clocks, scheduler, events, history, checkpoints, diagnostics",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@genesis/core": "workspace:*", "@genesis/mathematics": "workspace:*" }
+}

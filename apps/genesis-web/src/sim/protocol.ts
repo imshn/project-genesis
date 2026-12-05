@@ -1,0 +1,30 @@
+import type { InterventionSpec } from '@genesis/simulation';
+import type { SaveFile } from '@genesis/storage';
+import type { UniverseConfig, UniverseView } from '@genesis/universe';
+
+/** Messages from the UI thread to the simulation worker. */
+export type ToWorker =
+  | { type: 'create'; config: UniverseConfig }
+  | { type: 'load'; file: SaveFile }
+  | { type: 'play' }
+  | { type: 'pause' }
+  | { type: 'setRate'; rate: number; mode: 'linear' | 'logarithmic' }
+  | { type: 'seek'; timeSeconds: number }
+  | { type: 'intervene'; subsystem: string; key: string; value: number }
+  | { type: 'save'; id: string; name: string };
+
+/** The Zel'dovich field, sent once per universe. Arrays are transferred, not copied. */
+export interface FieldPayload {
+  n: number;
+  boxSize: number;
+  displacement: Float32Array;
+  eigenvalues: Float32Array;
+  webThreshold: number;
+}
+
+/** Messages from the worker to the UI thread. */
+export type FromWorker =
+  | { type: 'ready'; config: UniverseConfig; field: FieldPayload; interventions: Record<string, InterventionSpec[]>; view: UniverseView }
+  | { type: 'view'; view: UniverseView; eventsFrom: number; tickMs: number; playing: boolean }
+  | { type: 'saved'; file: SaveFile }
+  | { type: 'error'; message: string; issues?: readonly string[] };

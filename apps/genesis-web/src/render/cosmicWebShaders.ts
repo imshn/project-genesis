@@ -1,0 +1,102 @@
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
+
+/**
+ * GPU evaluation of the Zel'dovich approximation for every particle:
+ *   x = q + D ψ(q)  (periodic wrap),   collapsing axes n = #{i : D λᵢ > λ_th}
+ * Mirrors StructureSubsystem/classifyCell on the CPU (which produces the statistics shown
+ * in the inspector); the GPU path exists only to place and colour hundreds of thousands of
+ * billboards every frame without CPU uploads.
+ */
+const GLSL_VERTEX = /* glsl */ `
+precision highp float;
+attribute vec3 position;
+attribute vec3 q;
+attribute vec3 psi;
+attribute vec3 lambda;
+uniform mat4 view;
+uniform mat4 projection;
+uniform float growth;
+uniform float boxSize;
+uniform float threshold;
+uniform float pointSize;
+uniform float displayScale;
+uniform float brightness;
+varying vec4 vColor;
+varying vec2 vUV;
+void main(void) {
+  vec3 x = q + growth * psi;
+  x = x - boxSize * floor(x / boxSize) - 0.5 * boxSize;
+  vec4 viewPos = view * vec4(x * displayScale, 1.0);
+  float n = step(threshold, growth * lambda.x) + step(threshold, growth * lambda.y) + step(threshold, growth * lambda.z);
+  vec3 c = vec3(0.22, 0.32, 0.75);
+  float a = 0.09;
+  if (n > 0.5) { c = vec3(0.25, 0.75, 0.85); a = 0.28; }
+  if (n > 1.5) { c = vec3(1.0, 0.72, 0.35); a = 0.6; }
+  if (n > 2.5) { c = vec3(1.0, 0.95, 0.88); a = 0.9; }
+  vColor = vec4(c, a * brightness);
+  vUV = position.xy;
+  viewPos.xy += position.xy * pointSize;
+  gl_Position = projection * viewPos;
+}`;
+
+const GLSL_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec4 vColor;
+varying vec2 vUV;
+void main(void) {
+  float r2 = dot(vUV, vUV);
+  if (r2 > 1.0) discard;
+  float fall = 1.0 - r2;
+  gl_FragColor = vec4(vColor.rgb * vColor.a * fall * fall, 1.0);
+}`;
+
+const WGSL_VERTEX = /* wgsl */ `
+attribute position : vec3f;
+attribute q : vec3f;
+attribute psi : vec3f;
+attribute lambda : vec3f;
+uniform view : mat4x4f;
+uniform projection : mat4x4f;
+uniform growth : f32;
+uniform boxSize : f32;
+uniform threshold : f32;
+uniform pointSize : f32;
+uniform displayScale : f32;
+uniform brightness : f32;
+varying vColor : vec4f;
+varying vUV : vec2f;
+@vertex
+fn main(input : VertexInputs) -> FragmentInputs {
+  var x : vec3f = vertexInputs.q + uniforms.growth * vertexInputs.psi;
+  x = x - uniforms.boxSize * floor(x / uniforms.boxSize) - vec3f(0.5 * uniforms.boxSize);
+  var viewPos : vec4f = uniforms.view * vec4f(x * uniforms.displayScale, 1.0);
+  let l = uniforms.growth * vertexInputs.lambda;
+  let n = step(uniforms.threshold, l.x) + step(uniforms.threshold, l.y) + step(uniforms.threshold, l.z);
+  var c = vec3f(0.22, 0.32, 0.75);
+  var a = 0.09;
+  if (n > 0.5) { c = vec3f(0.25, 0.75, 0.85); a = 0.28; }
+  if (n > 1.5) { c = vec3f(1.0, 0.72, 0.35); a = 0.6; }
+  if (n > 2.5) { c = vec3f(1.0, 0.95, 0.88); a = 0.9; }
+  vertexOutputs.vColor = vec4f(c, a * uniforms.brightness);
+  vertexOutputs.vUV = vertexInputs.position.xy;
+  viewPos = vec4f(viewPos.xy + vertexInputs.position.xy * uniforms.pointSize, viewPos.zw);
+  vertexOutputs.position = uniforms.projection * viewPos;
+}`;
+
+const WGSL_FRAGMENT = /* wgsl */ `
+varying vColor : vec4f;
+varying vUV : vec2f;
+@fragment
+fn main(input : FragmentInputs) -> FragmentOutputs {
+  let r2 = dot(fragmentInputs.vUV, fragmentInputs.vUV);
+  if (r2 > 1.0) { discard; }
+  let fall = 1.0 - r2;
+  fragmentOutputs.color = vec4f(fragmentInputs.vColor.rgb * fragmentInputs.vColor.a * fall * fall, 1.0);
+}`;
+
+export function registerCosmicWebShaders(): void {
+  ShaderStore.ShadersStore.cosmicWebVertexShader = GLSL_VERTEX;
+  ShaderStore.ShadersStore.cosmicWebPixelShader = GLSL_FRAGMENT;
+  ShaderStore.ShadersStoreWGSL.cosmicWebVertexShader = WGSL_VERTEX;
+  ShaderStore.ShadersStoreWGSL.cosmicWebPixelShader = WGSL_FRAGMENT;
+}

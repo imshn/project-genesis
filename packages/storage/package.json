@@ -1,0 +1,23 @@
+{
+  "name": "@genesis/storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Versioned save format with Zod validation and IndexedDB persistence",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@genesis/core": "workspace:*",
+    "@genesis/simulation": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@genesis/mathematics": "workspace:*"
+  }
+}
