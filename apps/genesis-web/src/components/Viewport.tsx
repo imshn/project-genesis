@@ -25,7 +25,7 @@ export function Viewport() {
       }
       const renderer = new CosmicWebRenderer(engine, kind, field, () => {
         const s = useGenesis.getState();
-        return { growth: s.view?.growthFactor ?? 0, galaxies: s.view?.galaxies ?? EMPTY, selectedGalaxy: s.selectedGalaxy, showGalaxies: s.quality.showGalaxies, pointSize: s.quality.pointSize, brightness: s.quality.brightness, showBox: s.quality.showBox };
+        return { growth: s.view?.growthFactor ?? 0, scaleFactor: s.view?.scaleFactor ?? 0, nbody: s.nbody, galaxies: s.view?.galaxies ?? EMPTY, selectedGalaxy: s.selectedGalaxy, showGalaxies: s.quality.showGalaxies, pointSize: s.quality.pointSize, brightness: s.quality.brightness, showBox: s.quality.showBox };
       });
       renderer.onPickGalaxy = (id) => id && simulation.inspectGalaxy(id);
       (window as unknown as { genesisRenderer?: CosmicWebRenderer }).genesisRenderer = renderer;

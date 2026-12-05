@@ -2,7 +2,7 @@
 import { GYR, GenesisError, ValidationError } from '@genesis/core';
 import { migrateAndValidate } from '@genesis/storage';
 import { Universe } from '@genesis/universe';
-import type { FromWorker, ToWorker } from './protocol.ts';
+import type { FromWorker, NBodyPayload, ToWorker } from './protocol.ts';
 
 /**
  * Simulation worker: owns the one authoritative Universe. The UI thread never simulates;
@@ -16,6 +16,23 @@ let playing = false;
 let sentEvents = 0;
 let lastTickMs = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
+let sentTrajectory = '';
+
+function nbodyPayload(u: Universe): { payload: NBodyPayload | null; transfer: Transferable[] } {
+  const t = u.structure.trajectory;
+  sentTrajectory = u.structure.trajectoryVersion;
+  if (!t) return { payload: null, transfer: [] };
+  const displacement = t.displacement.map((d) => d.slice());
+  const a = t.a.slice();
+  return { payload: { version: sentTrajectory, a, scale: t.scale, displacement }, transfer: [a.buffer, ...displacement.map((d) => d.buffer)] };
+}
+
+/** A new N-body run (after an intervention or a restore across one) must reach the renderer. */
+function syncTrajectory(): void {
+  if (!universe || universe.structure.trajectoryVersion === sentTrajectory) return;
+  const { payload, transfer } = nbodyPayload(universe);
+  post({ type: 'trajectory', nbody: payload }, transfer);
+}
 
 const post = (msg: FromWorker, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(msg, transfer);
 
@@ -37,6 +54,7 @@ function loop(): void {
     reportError(e);
   }
   lastTickMs = performance.now() - t0;
+  syncTrajectory();
   const clock = universe.engine.clock('cosmic');
   if (universe.cosmology.ended || clock.time >= clock.bounds[1]) playing = false;
   publish();
@@ -45,6 +63,8 @@ function loop(): void {
 function ready(u: Universe): void {
   universe = u;
   sentEvents = 0;
+  u.structure.onProgress = (label, fraction) => post({ type: 'progress', label, fraction });
+  const nb = nbodyPayload(u);
   const f = u.structure.field;
   // Copy so the subsystem keeps its own arrays; the copies are transferred zero-copy.
   const displacement = f.displacement.slice();
@@ -55,11 +75,11 @@ function ready(u: Universe): void {
     {
       type: 'ready',
       config: u.config,
-      field: { n: f.n, boxSize: f.boxSize, displacement, eigenvalues, webThreshold: u.structure.config.webThreshold },
+      field: { n: f.n, boxSize: f.boxSize, displacement, eigenvalues, webThreshold: u.structure.config.webThreshold, nbody: nb.payload },
       interventions: { cosmology: u.cosmology.interventions() },
       view,
     },
-    [displacement.buffer, eigenvalues.buffer],
+    [displacement.buffer, eigenvalues.buffer, ...nb.transfer],
   );
   timer ??= setInterval(loop, TICK_INTERVAL_MS);
 }
@@ -95,6 +115,7 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
       case 'seek':
         if (universe) {
           universe.engine.seek('cosmic', msg.timeSeconds);
+          syncTrajectory();
           publish();
         }
         break;
@@ -102,6 +123,7 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
         universe?.engine.enqueue({ type: 'intervene', subsystem: msg.subsystem, key: msg.key, value: msg.value });
         if (!playing && universe) {
           universe.engine.step();
+          syncTrajectory();
           publish();
         }
         break;

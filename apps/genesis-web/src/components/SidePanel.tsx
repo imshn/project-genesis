@@ -40,6 +40,8 @@ const STRUCT_LABELS: Record<string, string> = {
   filamentFraction: 'Filaments',
   knotFraction: 'Knots',
   shellCrossedFraction: 'Shell-crossed volume',
+  nonlinearDeltaRms: 'RMS density contrast (N-body)',
+  maxDensity: 'Densest region (N-body)',
   linearDeltaRms: 'RMS linear δ (cell)',
 };
 

@@ -82,7 +82,7 @@ future formats. Stored in IndexedDB.
 | Photon decoupling at T = 3000 K | approximation | Saha/Peebles recombination not yet implemented |
 | Linear growth factor D(a) | approximation | Sub-horizon, pressureless linear theory; Mészáros initial conditions |
 | Linear power spectrum | approximation | BBKS transfer function with Sugiyama shape parameter; no baryon acoustic oscillations |
-| Structure formation | approximation | Truncated Zel'dovich approximation on a periodic grid; no virialisation after shell crossing |
+| Structure formation | approximation | Particle-mesh N-body gravity (CIC mesh, FFT Poisson solver, KDK leapfrog in ln a) from Zel'dovich initial conditions at z = 49, for grids up to 64³; the truncated Zel'dovich approximation for 128³ |
 | Cosmic-web classification | approximation | Count of deformation eigenvalues above a threshold (Zel'dovich analogue of the T-web) |
 | Interventions (change Ω_Λ or w mid-history) | fictional | Curvature re-derived so the Friedmann constraint still holds |
 
@@ -118,9 +118,11 @@ Validation against analytic solutions and published values is part of the test s
 
 ## Known limitations
 
-- Zel'dovich particles stream through each other after shell crossing; collapsed regions (knots) are not virialised.
-  A particle-mesh N-body solver is planned. The inspector shows the fraction of the box where this applies.
-- The truncation scale of the Zel'dovich field is tuned for a = 1 and fixed in time.
+- The N-body solver resolves gravity down to about two mesh cells (8 h⁻¹ Mpc at 64³ in 256 h⁻¹ Mpc), so halos are
+  group/cluster sized and their interiors are not resolved. It runs once per universe (≈ 5–8 s at 64³, with a progress
+  bar) and again after an intervention changes the expansion. Snapshots are stored and interpolated, so scrubbing is free.
+- Halo finding still uses the linear-theory collapse criterion; the N-body run places galaxies and draws the particles.
+- 128³ universes use the truncated Zel'dovich approximation (particles stream through each other after shell crossing).
 - 128³ particles need a discrete GPU. The GPU evaluates particle positions each frame; the CPU classification that feeds
   the statistics is recomputed each tick.
 - Only halos of at least one grid cell are resolved (≈ 10¹³ M☉ at 64³ in 256 h⁻¹ Mpc), so the first galaxies appear
@@ -141,6 +143,7 @@ Measured with `pnpm bench` (Node 22, 4 vCPU container):
 | Zel'dovich field 32³ / 64³ | ≈ 58 ms / ≈ 520 ms (once per universe, in the worker) |
 | Big Bang → 13.8 Gyr in 750 logarithmic ticks | ≈ 10 ms total |
 | Single scrub jump Big Bang → 13.8 Gyr, cosmology only | ≈ 6 ms |
+| Particle-mesh N-body 64³, z = 49 → a = 2 (47 steps) | ≈ 6–7 s (once per universe, in the worker) |
 | Scrub Big Bang → 13.8 Gyr with galaxies, 64³ (sub-stepped, ≈ 970 galaxies) | ≈ 175 ms |
 
 Rendering uses one instanced billboard per particle with positions computed on the GPU, so no per-frame uploads.

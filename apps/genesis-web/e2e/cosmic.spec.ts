@@ -40,7 +40,7 @@ test('cosmic web forms by the present epoch and scrubbing back un-forms it', asy
   await page.getByTestId('seed-input').fill('web-seed');
   await page.getByRole('button', { name: /64³/ }).click();
   await page.getByTestId('create-universe').click();
-  await expect(page.getByTestId('inspector')).toBeVisible();
+  await expect(page.getByTestId('inspector')).toBeVisible({ timeout: 90_000 });
   // Jump to 13.8 Gyr through the same API the timeline uses.
   await page.evaluate(() => (window as unknown as { genesis: { seek(t: number): void } }).genesis.seek(13.8e9 * 365.25 * 86400));
   await expect(page.getByTestId('time-readout')).toContainText('13.80 Gyr', { timeout: 30_000 });
@@ -59,7 +59,7 @@ test('galaxies form; clicking one shows its stellar population', async ({ page }
   await page.getByTestId('seed-input').fill('galaxy-seed');
   await page.getByRole('button', { name: /64³/ }).click();
   await page.getByTestId('create-universe').click();
-  await expect(page.getByTestId('inspector')).toBeVisible();
+  await expect(page.getByTestId('inspector')).toBeVisible({ timeout: 90_000 });
   await page.evaluate(() => (window as unknown as { genesis: { seek(t: number): void } }).genesis.seek(13.8e9 * 365.25 * 86400));
   await expect(page.getByTestId('time-readout')).toContainText('13.80 Gyr', { timeout: 30_000 });
   await expect(page.getByTestId('inspector')).toContainText('Galaxies (resolved halos)');

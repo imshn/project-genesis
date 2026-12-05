@@ -144,3 +144,8 @@ small, .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .stage-list .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .small { font-size: 11px; }
 .small-btn { font-size: 11px; padding: 3px 8px; margin: 4px 0; }
+
+.progress { height: 6px; border-radius: 3px; background: #1a2133; overflow: hidden; margin: 8px 0; }
+.progress > div { height: 100%; background: linear-gradient(90deg, #6fb3ff, #ffd28a); transition: width 0.2s; }
+.progress-overlay { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); z-index: 5; background: rgba(8, 11, 20, 0.88); border: 1px solid #263047; border-radius: 10px; padding: 12px 18px; width: min(420px, 90vw); font-size: 13px; }
+.progress-overlay p { margin: 0 0 4px; }

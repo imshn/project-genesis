@@ -247,10 +247,6 @@ export class GalaxySubsystem implements Subsystem<GalaxyState> {
 
   /** Live (un-merged) galaxies with current properties. */
   summaries(): GalaxySummary[] {
-    const f = this.structure.field;
-    const n = f.n;
-    const L = f.boxSize;
-    const D = this.cosmology.growthFactor;
     const a = this.cosmology.scaleFactor;
     const fb = this.cosmology.params.omegaB / this.cosmology.params.omegaM;
     const mCell = this.cellMass();
@@ -258,16 +254,7 @@ export class GalaxySubsystem implements Subsystem<GalaxyState> {
     for (const g of this.state.galaxies) {
       const halo = this.halos.get(g.peak);
       if (g.mergedInto || !halo) continue;
-      const i = Math.floor(g.peak / (n * n));
-      const j = Math.floor(g.peak / n) % n;
-      const k = g.peak % n;
-      const cell = L / n;
-      const wrap = (x: number) => ((x % L) + L) % L;
-      const pos: [number, number, number] = [
-        wrap((i + 0.5) * cell + D * f.displacement[3 * g.peak]),
-        wrap((j + 0.5) * cell + D * f.displacement[3 * g.peak + 1]),
-        wrap((k + 0.5) * cell + D * f.displacement[3 * g.peak + 2]),
-      ];
+      const pos = this.structure.particlePosition(g.peak);
       const haloMass = halo.cells * mCell;
       const stellarMass = stellarMassFromHalo(haloMass, a);
       const gas = 1 - stellarMass / (fb * haloMass);

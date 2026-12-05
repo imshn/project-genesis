@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { SimEvent, InterventionSpec } from '@genesis/simulation';
 import type { SaveSummary } from '@genesis/storage';
 import { defaultUniverseConfig, type UniverseConfig, type UniverseView } from '@genesis/universe';
-import type { FieldPayload, GalaxyDetail } from '../sim/protocol.ts';
+import type { FieldPayload, GalaxyDetail, NBodyPayload } from '../sim/protocol.ts';
 
 export type Screen = 'create' | 'cosmic';
 export type Panel = 'inspector' | 'galaxy' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
@@ -25,6 +25,9 @@ interface GenesisState {
   draftConfig: UniverseConfig;
   config: UniverseConfig | null;
   field: FieldPayload | null;
+  nbody: NBodyPayload | null;
+  /** Long-running worker job (N-body run), shown as a progress bar. */
+  progress: { label: string; fraction: number } | null;
   view: UniverseView | null;
   journal: SimEvent[];
   interventions: Record<string, InterventionSpec[]>;
@@ -47,6 +50,8 @@ export const useGenesis = create<GenesisState>((set) => ({
   draftConfig: defaultUniverseConfig(randomSeed()),
   config: null,
   field: null,
+  nbody: null,
+  progress: null,
   view: null,
   journal: [],
   interventions: {},

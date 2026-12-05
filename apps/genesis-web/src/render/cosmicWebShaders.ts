@@ -1,8 +1,9 @@
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 
 /**
- * GPU evaluation of the Zel'dovich approximation for every particle:
- *   x = q + D ψ(q)  (periodic wrap),   collapsing axes n = #{i : D λᵢ > λ_th}
+ * GPU placement of every particle: x = q + g_A ψ_A + g_B ψ_B (periodic wrap). In Zel'dovich mode
+ * ψ_A is the displacement field and g_A = D; in N-body mode ψ_A, ψ_B are the two snapshots that
+ * bracket the current time and g_A, g_B their interpolation weights. Colour:   collapsing axes n = #{i : D λᵢ > λ_th}
  * Mirrors StructureSubsystem/classifyCell on the CPU (which produces the statistics shown
  * in the inspector); the GPU path exists only to place and colour hundreds of thousands of
  * billboards every frame without CPU uploads.
@@ -12,10 +13,13 @@ precision highp float;
 attribute vec3 position;
 attribute vec3 q;
 attribute vec3 psi;
+attribute vec3 psiB;
 attribute vec3 lambda;
 uniform mat4 view;
 uniform mat4 projection;
 uniform float growth;
+uniform float gA;
+uniform float gB;
 uniform float boxSize;
 uniform float threshold;
 uniform float pointSize;
@@ -24,7 +28,7 @@ uniform float brightness;
 varying vec4 vColor;
 varying vec2 vUV;
 void main(void) {
-  vec3 x = q + growth * psi;
+  vec3 x = q + gA * psi + gB * psiB;
   x = x - boxSize * floor(x / boxSize) - 0.5 * boxSize;
   vec4 viewPos = view * vec4(x * displayScale, 1.0);
   float n = step(threshold, growth * lambda.x) + step(threshold, growth * lambda.y) + step(threshold, growth * lambda.z);
@@ -54,10 +58,13 @@ const WGSL_VERTEX = /* wgsl */ `
 attribute position : vec3f;
 attribute q : vec3f;
 attribute psi : vec3f;
+attribute psiB : vec3f;
 attribute lambda : vec3f;
 uniform view : mat4x4f;
 uniform projection : mat4x4f;
 uniform growth : f32;
+uniform gA : f32;
+uniform gB : f32;
 uniform boxSize : f32;
 uniform threshold : f32;
 uniform pointSize : f32;
@@ -67,7 +74,7 @@ varying vColor : vec4f;
 varying vUV : vec2f;
 @vertex
 fn main(input : VertexInputs) -> FragmentInputs {
-  var x : vec3f = vertexInputs.q + uniforms.growth * vertexInputs.psi;
+  var x : vec3f = vertexInputs.q + uniforms.gA * vertexInputs.psi + uniforms.gB * vertexInputs.psiB;
   x = x - uniforms.boxSize * floor(x / uniforms.boxSize) - vec3f(0.5 * uniforms.boxSize);
   var viewPos : vec4f = uniforms.view * vec4f(x * uniforms.displayScale, 1.0);
   let l = uniforms.growth * vertexInputs.lambda;
