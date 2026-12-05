@@ -2,6 +2,7 @@ import { useGenesis } from './state/store.ts';
 import { CreateUniverse } from './components/CreateUniverse.tsx';
 import { CosmicView } from './components/CosmicView.tsx';
 import { SystemView } from './components/SystemView.tsx';
+import { LabView } from './components/LabView.tsx';
 
 export function App() {
   const screen = useGenesis((s) => s.screen);
@@ -9,7 +10,7 @@ export function App() {
   const set = useGenesis((s) => s.set);
   return (
     <>
-      {screen === 'create' ? <CreateUniverse /> : screen === 'system' ? <SystemView /> : <CosmicView />}
+      {screen === 'create' ? <CreateUniverse /> : screen === 'system' ? <SystemView /> : screen === 'lab' ? <LabView /> : <CosmicView />}
       {error && screen !== 'create' && (
         <div className="toast" role="alert">
           <strong>{error.message}</strong>
