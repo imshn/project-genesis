@@ -164,3 +164,50 @@ small, .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .portrait { display: block; margin: 6px auto; }
 .star-list { list-style: none; padding: 0; font-size: 12px; }
 .star-list li { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px solid #161c2c; }
+
+/* chemistry lab */
+.lab { position: fixed; inset: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 10% -20%, rgba(61, 139, 255, 0.14), transparent 55%), var(--bg); }
+.lab-top { position: static; }
+.lab-body { flex: 1; overflow: auto; padding: 16px 20px 28px; }
+.ptable-wrap { display: grid; grid-template-columns: minmax(640px, 1fr) 360px; grid-template-rows: auto 1fr; gap: 14px; }
+.ptable-controls { grid-column: 1 / -1; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.legend-inline { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); align-items: center; }
+.legend-inline i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
+.ptable { display: grid; grid-template-columns: repeat(18, minmax(30px, 1fr)); grid-template-rows: repeat(7, auto) 14px repeat(2, auto); gap: 3px; align-content: start; align-self: start; }
+.pcell { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 4px; color: #0b1020; display: flex; align-items: center; justify-content: center; min-width: 0; }
+.pcell:hover { filter: brightness(1.15); }
+.pcell.sel { outline: 2px solid #fff; outline-offset: 1px; z-index: 1; }
+.pz { position: absolute; top: 2px; left: 3px; font-size: 9px; opacity: 0.75; }
+.psym { font-weight: 700; font-size: 14px; }
+.element-card { grid-row: 2; grid-column: 2; align-self: start; }
+.el-head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+.el-big { width: 64px; height: 64px; border: 2px solid; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.el-big span { font-size: 11px; color: var(--muted); }
+.el-big strong { font-size: 26px; }
+.el-name { font-size: 18px; font-weight: 600; }
+.source { margin-top: 12px; font-size: 11px; }
+.lab-grid { display: grid; grid-template-columns: minmax(420px, 1.3fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.lab-grid.molecules { grid-template-columns: 220px minmax(360px, 1.4fr) minmax(300px, 1fr); }
+.presets.compact { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.balanced { font-family: var(--mono); font-size: 16px; padding: 10px 12px; background: rgba(124, 196, 255, 0.08); border-radius: 8px; margin: 4px 0 12px; }
+.temp-slider { margin: 8px 0; }
+.temp-slider input[type='range'] { min-width: 200px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.verdict { margin: 10px 0; color: var(--accent-2); }
+.error-text { color: var(--fictional); }
+.bars { display: grid; gap: 4px; margin-top: 6px; }
+.bar-row { display: grid; grid-template-columns: 90px 1fr 90px; gap: 8px; align-items: center; font-size: 12px; }
+.bar { height: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.species-list { display: flex; flex-wrap: wrap; gap: 4px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.species-list span { padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.kplot { width: 100%; height: 240px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--line); border-radius: 8px; }
+.kplot polyline { fill: none; stroke-width: 2.5; }
+.kplot .kA { stroke: #7cc4ff; }
+.kplot .kB { stroke: #ffcf8a; }
+.kA-sw, .kB-sw { display: inline-block; width: 14px; height: 3px; background: #7cc4ff; }
+.kB-sw { background: #ffcf8a; }
+.mol-list { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.mol-list .chip { text-align: left; }
+.mol-view canvas { width: 100%; height: 460px; display: block; }
+.formula { font-family: var(--mono); margin: -4px 0 8px; }

@@ -126,6 +126,22 @@ population, not a catalogue. Details and validation: [docs/science/astrophysics.
 Validation against analytic solutions and published values is part of the test suite; results are listed in
 [docs/science/cosmology.md](docs/science/cosmology.md).
 
+## Chemistry (Milestone 4)
+
+| Model | Kind | Notes |
+| --- | --- | --- |
+| Element properties (all 118) | measured | PubChem periodic-table dataset (NIST, IUPAC CIAAW, CRC values); covalent radii from Pyykkö & Atsumi (2009). Missing values show "no data" |
+| Table layout, valence electrons | established | Derived from Z (IUPAC 18-column layout, Lu/Lr in group 3) |
+| Formulas, molar mass | established | Nested groups, hydrates, ionic charges; standard atomic weights |
+| Equation balancing | established | Exact integer null space of the conservation matrix (elements and charge) |
+| Reaction ΔH, ΔS, ΔG, K | established at 298 K, approximation elsewhere | Hess's law on CODATA Key Values / CRC formation data; ΔH, ΔS held constant away from 298 K |
+| Gas equilibrium | established | Ideal gases at fixed T and P, extent solved by bisection |
+| Kinetics | established | Mass-action ODEs (RK4) with Arrhenius rate constants |
+| Molecular shapes | approximation | VSEPR domain repulsion with Lewis lone pairs; bond lengths from covalent radii (within ≈ 3 pm for C, N, O) |
+
+Open the lab from the start screen or the cosmic view. Raw data and the generator script live in
+`packages/chemistry/data` and `packages/chemistry/scripts`. Details: [docs/science/chemistry.md](docs/science/chemistry.md).
+
 ## Scientific assumptions
 
 - Homogeneous, isotropic FLRW background; general relativity; constant dark-energy equation of state.
@@ -176,7 +192,7 @@ Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tr
 2. **Astrophysics** (done): nucleosynthesis, halos and galaxies in the cosmic web, stellar populations from an IMF,
    stellar life stages, supernovae, click-to-inspect galaxies with an HR diagram.
 3. **Planets** (done): protoplanetary disks, planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
-4. **Chemistry**: all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
+4. **Chemistry** (done): all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
    equilibrium, thermodynamics; Three.js molecular laboratory.
 5. **Adventure mode**: first-person exploration with Rapier physics, scanner, sampling, notebook, discovery database.
 6. **Biology and evolution**: prebiotic chemistry hypotheses, genomes, metabolism, agent-based ecosystems, speciation.

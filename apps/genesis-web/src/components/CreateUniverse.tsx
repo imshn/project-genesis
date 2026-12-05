@@ -66,6 +66,9 @@ export function CreateUniverse() {
           PROJECT GENESIS
         </div>
         <p className="tagline">Set the initial conditions. Every number below comes from the model you choose.</p>
+        <button className="ghost small lab-link" data-testid="open-lab-create" onClick={() => set({ screen: 'lab', labReturn: 'create' })}>
+          Open the chemistry lab
+        </button>
       </header>
 
       <div className="create-grid">

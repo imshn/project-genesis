@@ -5,7 +5,7 @@ import { defaultUniverseConfig, type UniverseConfig, type UniverseView } from '@
 import type { PlanetarySystem } from '@genesis/planetary';
 import type { FieldPayload, GalaxyDetail, NBodyPayload } from '../sim/protocol.ts';
 
-export type Screen = 'create' | 'cosmic' | 'system';
+export type Screen = 'create' | 'cosmic' | 'system' | 'lab' | 'surface';
 export type Panel = 'inspector' | 'galaxy' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
 
 export interface QualitySettings {
@@ -45,6 +45,8 @@ interface GenesisState {
   selectedPlanet: number | null;
   /** Years of system time per real second in the system view. */
   systemSpeed: number;
+  /** Screen to return to when leaving the chemistry lab. */
+  labReturn: Screen;
   quality: QualitySettings;
   set(partial: Partial<GenesisState>): void;
   applyView(view: UniverseView, eventsFrom: number, tickMs: number, playing: boolean): void;
@@ -52,6 +54,7 @@ interface GenesisState {
 
 export const useGenesis = create<GenesisState>((set) => ({
   screen: 'create',
+  labReturn: 'cosmic',
   draftConfig: defaultUniverseConfig(randomSeed()),
   config: null,
   field: null,
