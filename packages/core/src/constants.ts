@@ -32,6 +32,10 @@ export const GYR = 1e9 * JULIAN_YEAR;
 export const M_SUN = 1.98840987e30; // kg, from GM☉ (IAU 2015 B3) / G
 export const L_SUN = 3.828e26; // W, IAU 2015 B3 nominal
 export const R_SUN = 6.957e8; // m, IAU 2015 B3 nominal
+export const M_EARTH = 3.986004e14 / 6.6743e-11; // kg, from GM⊕ (IAU 2015 B3) / G ≈ 5.972e24
+export const R_EARTH = 6.3781e6; // m, equatorial, IAU 2015 B3 nominal
+export const M_JUPITER = 1.26686534e17 / 6.6743e-11; // kg, from GM_J (IAU 2015 B3) / G ≈ 1.898e27
+export const R_JUPITER = 7.1492e7; // m, equatorial, IAU 2015 B3 nominal
 
 /** Hubble constant in km/s/Mpc → s⁻¹. */
 export const kmPerSecPerMpcToPerSecond = (h0: number): number => (h0 * 1000) / MPC;

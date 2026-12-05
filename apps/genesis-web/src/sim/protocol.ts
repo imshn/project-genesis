@@ -1,5 +1,6 @@
 import type { InterventionSpec } from '@genesis/simulation';
 import type { GalaxySummary, StellarState } from '@genesis/astrophysics';
+import type { PlanetarySystem } from '@genesis/planetary';
 import type { SaveFile } from '@genesis/storage';
 import type { UniverseConfig, UniverseView } from '@genesis/universe';
 
@@ -13,7 +14,8 @@ export type ToWorker =
   | { type: 'seek'; timeSeconds: number }
   | { type: 'intervene'; subsystem: string; key: string; value: number }
   | { type: 'save'; id: string; name: string }
-  | { type: 'inspectGalaxy'; id: string };
+  | { type: 'inspectGalaxy'; id: string }
+  | { type: 'inspectSystem'; galaxyId: string; starIndex: number };
 
 /** The Zel'dovich field, sent once per universe. Arrays are transferred, not copied. */
 export interface FieldPayload {
@@ -42,6 +44,7 @@ export type FromWorker =
   | { type: 'progress'; label: string; fraction: number }
   | { type: 'trajectory'; nbody: NBodyPayload | null }
   | { type: 'galaxy'; detail: GalaxyDetail | null }
+  | { type: 'system'; system: PlanetarySystem | null }
   | { type: 'error'; message: string; issues?: readonly string[] };
 
 /** A galaxy plus a representative sample of its stars, generated on demand in the worker. */

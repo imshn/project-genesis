@@ -21,7 +21,9 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0",
-    "@genesis/astrophysics": "workspace:*"
+    "@genesis/astrophysics": "workspace:*",
+    "@genesis/planetary": "workspace:*",
+    "@genesis/procedural": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

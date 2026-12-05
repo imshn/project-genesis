@@ -82,3 +82,27 @@ test('galaxies form; clicking one shows its stellar population', async ({ page }
   await expect(page.getByTestId('galaxy-panel')).toContainText('Main sequence');
   await page.screenshot({ path: 'test-results/05-galaxy.png' });
 });
+
+test('visit a star system and inspect a planet', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('seed-input').fill('planet-seed');
+  await page.getByRole('button', { name: /32³/ }).click();
+  await page.getByTestId('create-universe').click();
+  await expect(page.getByTestId('inspector')).toBeVisible({ timeout: 90_000 });
+  await page.evaluate(() => (window as unknown as { genesis: { seek(t: number): void } }).genesis.seek(13.8e9 * 365.25 * 86400));
+  await expect(page.getByTestId('time-readout')).toContainText('13.80 Gyr', { timeout: 30_000 });
+  const id = await page.evaluate(() => {
+    const w = window as unknown as { genesisRenderer: { galaxyList: { id: string; stellarMass: number }[] } };
+    return [...w.genesisRenderer.galaxyList].sort((a, b) => b.stellarMass - a.stellarMass)[0].id;
+  });
+  await page.evaluate((gid) => (window as unknown as { genesis: { inspectGalaxy(id: string): void } }).genesis.inspectGalaxy(gid), id);
+  await expect(page.getByTestId('star-list')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('star-list').getByRole('button', { name: 'Visit' }).first().click();
+  await expect(page.getByTestId('system-panel')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('planet-0').click();
+  await expect(page.getByTestId('planet-detail')).toContainText('Surface gravity');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/06-system.png' });
+  await page.getByTestId('back-to-galaxy').click();
+  await expect(page.getByTestId('inspector').or(page.getByTestId('galaxy-panel'))).toBeVisible();
+});

@@ -50,6 +50,12 @@ importers:
       '@genesis/mathematics':
         specifier: workspace:*
         version: link:../../packages/mathematics
+      '@genesis/planetary':
+        specifier: workspace:*
+        version: link:../../packages/planetary
+      '@genesis/procedural':
+        specifier: workspace:*
+        version: link:../../packages/procedural
       '@genesis/simulation':
         specifier: workspace:*
         version: link:../../packages/simulation
@@ -119,6 +125,27 @@ importers:
         version: link:../simulation
 
   packages/mathematics: {}
+
+  packages/planetary:
+    dependencies:
+      '@genesis/astrophysics':
+        specifier: workspace:*
+        version: link:../astrophysics
+      '@genesis/core':
+        specifier: workspace:*
+        version: link:../core
+      '@genesis/mathematics':
+        specifier: workspace:*
+        version: link:../mathematics
+      '@genesis/procedural':
+        specifier: workspace:*
+        version: link:../procedural
+
+  packages/procedural:
+    dependencies:
+      '@genesis/mathematics':
+        specifier: workspace:*
+        version: link:../mathematics
 
   packages/simulation:
     dependencies:

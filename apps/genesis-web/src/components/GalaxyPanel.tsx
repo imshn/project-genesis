@@ -80,7 +80,7 @@ export function GalaxyPanel() {
       <h3>Galaxy {id.split(':').pop()}</h3>
       <QuantityRow label="Halo mass" q={quantity(live.haloMass, 'M☉', 'approximation', 'astrophysics.halo-finder', { note: 'Collapsed grid cells × mean matter mass per cell.' })} />
       <QuantityRow label="Stellar mass" q={quantity(live.stellarMass, 'M☉', 'statistical', 'astrophysics.moster2013', { note: 'Moster et al. (2013) stellar-to-halo mass relation.' })} />
-      <QuantityRow label="Metallicity" q={quantity(live.metallicity / Z_SUN, 'Z☉', 'approximation', 'astrophysics.closed-box')} />
+      <QuantityRow label="Metallicity" q={quantity(live.metallicity / Z_SUN, 'Z☉', 'statistical', 'astrophysics.mass-metallicity')} />
       {detail && <QuantityRow label="Stellar population age" q={quantity(detail.ageGyr * 1000, 'Myr', 'approximation', 'astrophysics.population', { note: 'Time since the halo first collapsed; single-burst population.' })} />}
       <h3>Hertzsprung–Russell diagram</h3>
       {detail ? (
@@ -88,6 +88,24 @@ export function GalaxyPanel() {
           <HrDiagram stars={detail.stars} />
           <p className="muted small">A statistical sample of {detail.stars.length.toLocaleString()} stars drawn from the Kroupa IMF, evolved with the Eker et al. (2018) main-sequence relations and approximate post-main-sequence stages. Not individual stars of this galaxy.</p>
           <button className="small-btn" onClick={() => simulation.inspectGalaxy(id)}>Resample at current time ({(time / 3.15576e16).toFixed(2)} Gyr)</button>
+          <h3>Star systems</h3>
+          <p className="muted small">Main-sequence stars from the sample. Visiting one forms its planets from a protoplanetary disk.</p>
+          <ul className="star-list" data-testid="star-list">
+            {detail.stars
+              .map((st, i) => ({ st, i }))
+              .filter(({ st }) => st.stage === 'main-sequence' && st.initialMass >= 0.2 && st.initialMass <= 1.6)
+              .slice(0, 8)
+              .map(({ st, i }) => (
+                <li key={i}>
+                  <span>
+                    {st.initialMass.toFixed(2)} M☉ · {Math.round(st.teff)} K · {st.ageGyr.toFixed(2)} Gyr
+                  </span>
+                  <button className="small-btn" onClick={() => simulation.inspectSystem(id, i)} data-testid={`visit-${i}`}>
+                    Visit
+                  </button>
+                </li>
+              ))}
+          </ul>
           <ul className="stage-list">
             {[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([stage, n]) => (
               <li key={stage}><span className="dot" style={{ background: STAGE_COLORS[stage] }} />{STAGE_LABELS[stage]} <span className="muted">{n}</span></li>

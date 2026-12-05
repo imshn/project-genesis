@@ -2,6 +2,7 @@
 import { GYR, GenesisError, ValidationError } from '@genesis/core';
 import { migrateAndValidate } from '@genesis/storage';
 import { Universe } from '@genesis/universe';
+import { generateSystem } from '@genesis/planetary';
 import type { FromWorker, NBodyPayload, ToWorker } from './protocol.ts';
 
 /**
@@ -136,6 +137,32 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
         }
         const stars = universe.galaxies.samplePopulation(summary.id, 2500, universe.config.seed);
         post({ type: 'galaxy', detail: { summary, ageGyr: (universe.timeSeconds - summary.formedAt) / GYR, stars } });
+        break;
+      }
+      case 'inspectSystem': {
+        if (!universe) break;
+        const summary = universe.galaxies.summaries().find((g) => g.id === msg.galaxyId);
+        if (!summary) {
+          post({ type: 'system', system: null });
+          break;
+        }
+        // Same deterministic sample the galaxy panel shows; the index picks one of its stars.
+        const star = universe.galaxies.samplePopulation(summary.id, 2500, universe.config.seed)[msg.starIndex];
+        if (!star || star.stage !== 'main-sequence') {
+          post({ type: 'system', system: null });
+          break;
+        }
+        const short = String(summary.id).split(':').pop();
+        const system = generateSystem(`${summary.id}/star-${msg.starIndex}`, universe.config.seed, {
+          name: `G${short}-${msg.starIndex}`,
+          massSun: star.mass,
+          luminositySun: star.luminosity,
+          teff: star.teff,
+          radiusSun: star.radius,
+          ageGyr: star.ageGyr,
+          metallicity: summary.metallicity / 0.0134,
+        });
+        post({ type: 'system', system });
         break;
       }
       case 'save':

@@ -38,6 +38,19 @@ export function stellarMassFromHalo(haloMass: number, a: number): number {
   return haloMass * 2 * N / (Math.pow(r, -beta) + Math.pow(r, gamma));
 }
 
+/**
+ * Gas-phase mass–metallicity relation of Andrews & Martini (2013, ApJ 765, 140, direct-method
+ * abundances): 12 + log(O/H) = 8.798 − log[1 + (M_TO/M*)^0.640], log M_TO = 8.901, relative to the
+ * solar 8.69 (Asplund et al. 2009). STATISTICAL (z ≈ 0); an APPROXIMATE decline of 0.15 dex per unit
+ * redshift (up to z = 4) stands in for the observed evolution (Maiolino & Mannucci 2019).
+ * Returns Z (mass fraction), using Z☉ = 0.0134.
+ */
+export function massMetallicity(stellarMass: number, redshift: number): number {
+  if (!(stellarMass > 0)) return 0;
+  const oh = 8.798 - Math.log10(1 + Math.pow(10 ** 8.901 / stellarMass, 0.64)) - 0.15 * Math.min(Math.max(redshift, 0), 4);
+  return Z_SUN * 10 ** (oh - 8.69);
+}
+
 /** Closed-box chemical evolution with instantaneous recycling: Z = p ln(1/μ), μ = gas fraction. */
 export function closedBoxMetallicity(gasFraction: number, yieldP = METAL_YIELD): number {
   return yieldP * Math.log(1 / Math.min(1, Math.max(gasFraction, 1e-6)));
@@ -82,7 +95,7 @@ interface HaloInfo {
  * Only halos of at least one grid cell are resolved (group scale for 64³ in 256 h⁻¹ Mpc).
  *
  * Galaxies (STATISTICAL): stellar mass from the Moster (2013) abundance-matching relation,
- * metallicity from the closed-box model, supernova counts from the Kroupa IMF.
+ * metallicity from the Andrews & Martini (2013) mass–metallicity relation, supernova counts from the Kroupa IMF.
  */
 export class GalaxySubsystem implements Subsystem<GalaxyState> {
   readonly id = 'galaxies';
@@ -248,7 +261,6 @@ export class GalaxySubsystem implements Subsystem<GalaxyState> {
   /** Live (un-merged) galaxies with current properties. */
   summaries(): GalaxySummary[] {
     const a = this.cosmology.scaleFactor;
-    const fb = this.cosmology.params.omegaB / this.cosmology.params.omegaM;
     const mCell = this.cellMass();
     const out: GalaxySummary[] = [];
     for (const g of this.state.galaxies) {
@@ -257,8 +269,7 @@ export class GalaxySubsystem implements Subsystem<GalaxyState> {
       const pos = this.structure.particlePosition(g.peak);
       const haloMass = halo.cells * mCell;
       const stellarMass = stellarMassFromHalo(haloMass, a);
-      const gas = 1 - stellarMass / (fb * haloMass);
-      out.push({ id: g.id, position: pos, haloMass, stellarMass, metallicity: closedBoxMetallicity(gas), formedAt: g.formedAt });
+      out.push({ id: g.id, position: pos, haloMass, stellarMass, metallicity: massMetallicity(stellarMass, 1 / a - 1), formedAt: g.formedAt });
     }
     return out;
   }
@@ -334,7 +345,7 @@ export class GalaxySubsystem implements Subsystem<GalaxyState> {
       collapsedFraction: quantity(totalHalo / (this.cellMass() * this.structure.config.gridSize ** 3), '', 'approximation', 'astrophysics.halo-finder', { note: 'Mass fraction in resolved halos.' }),
       stellarMassDensity: quantity(totalStars / V, 'M☉/Mpc³', 'statistical', 'astrophysics.moster2013', { note: 'Moster et al. (2013) stellar-to-halo relation applied to resolved halos only.' }),
       supernovae: quantity(totalStars * SN_PER_SOLAR_MASS, '', 'statistical', 'astrophysics.imf', { note: 'Cumulative core-collapse supernovae in the box (Kroupa IMF, M > 8 M☉).' }),
-      meanMetallicity: quantity(meanZ / Z_SUN, 'Z☉', 'approximation', 'astrophysics.closed-box', { note: `Closed-box model, yield p = ${METAL_YIELD}; Z☉ = ${Z_SUN}.` }),
+      meanMetallicity: quantity(meanZ / Z_SUN, 'Z☉', 'statistical', 'astrophysics.mass-metallicity', { note: `Andrews & Martini (2013) mass–metallicity relation with an approximate redshift decline; Z☉ = ${Z_SUN}.` }),
     };
   }
 

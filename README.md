@@ -94,12 +94,31 @@ future formats. Stored in IndexedDB.
 | Halo finding | approximation | Grid cells with D·δ ≥ 1.686 (spherical collapse), periodic face-connected groups; identity = density peak |
 | Halo formation time | approximation | Time at which the peak cell reached δ_c, interpolated in ln D; independent of play vs scrub |
 | Stellar mass of a galaxy | statistical | Moster et al. (2013) stellar-to-halo mass relation with redshift evolution |
-| Metallicity | approximation | Closed-box model, yield p = 0.02, Z☉ = 0.0134 |
+| Metallicity | statistical | Andrews & Martini (2013) mass–metallicity relation, approximate 0.15 dex/z decline; Z☉ = 0.0134 |
 | Initial mass function | statistical | Kroupa (2001) broken power law, 0.08–150 M☉ |
 | Main-sequence L, R, T_eff | statistical | Eker et al. (2018) empirical relations for detached binaries |
 | Main-sequence lifetime | approximation | t ≈ 10 Gyr (M/M☉)/(L/L☉), floored at 3 Myr |
 | Post-main-sequence stages and remnants | approximation | Giant, core-helium, AGB, supergiant phases with fixed lifetime fractions; Kalirai (2008) white-dwarf masses; NS ≥ 8 M☉, BH ≥ 25 M☉ |
 | Supernova counts | statistical | Number of stars above 8 M☉ per solar mass formed (Kroupa IMF) |
+
+## Simulation models (Milestone 3: planets)
+
+| Model | Kind | Notes |
+| --- | --- | --- |
+| Protoplanetary disk | approximation | Minimum-mass solar nebula profiles (Hayashi 1981) scaled by a log-normal disk mass ∝ M* and metallicity; log-normal lifetime, median 3 Myr |
+| Snow line, inner edge | approximation | T = 280 K (r/AU)^-1/2 (L/L☉)^1/4; snow line at 170 K; inner edge at 1500 K or 0.05 AU |
+| Planet growth | approximation | Oligarchic isolation masses (Kokubo & Ida 2002) on the Ida & Lin (2004) timescale; 10 M⊕ cores that form before the gas disperses become gas giants; giant impacts merge neighbours closer than 30 mutual Hill radii |
+| Radius from mass | statistical | Chen & Kipping (2017) mean mass–radius relation |
+| Orbits | established | Kepler's laws; eccentricities and inclinations Rayleigh-distributed (statistical) |
+| Temperatures | approximation | Energy balance with assumed albedo; grey-atmosphere greenhouse with τ = 1 when an atmosphere is kept |
+| Atmosphere retention | approximation | "Cosmic shoreline" I ∝ v_esc⁴ (Zahnle & Catling 2017), calibrated on Mars |
+| Habitable zone | approximation | Kopparapu et al. (2013) fits, runaway to maximum greenhouse (conservative) and recent Venus to early Mars (optimistic) |
+| Tidal locking | approximation | Gladman et al. (1996) despinning time with Q = 100, k₂ = 0.3 |
+| Planet surfaces | fictional | Seeded noise terrain coloured by the computed temperature, water and ice |
+
+Planetary systems are generated on demand when you visit a star, deterministically from the universe seed, the
+galaxy and the star. Not modelled yet: migration (no hot Jupiters), moons, resonances, long-term orbital evolution.
+Details: [docs/science/planetary.md](docs/science/planetary.md).
 
 Individual stars are generated on demand from a galaxy's seed: the HR diagram is a statistical sample of the galaxy's
 population, not a catalogue. Details and validation: [docs/science/astrophysics.md](docs/science/astrophysics.md).
@@ -129,7 +148,8 @@ Validation against analytic solutions and published values is part of the test s
   later than the real first stars (z ≈ 20–30). Smaller boxes resolve smaller halos.
 - Galaxies have no morphology, gas dynamics, feedback or star-formation history beyond a constant rate since formation.
 - Stellar evolution uses fitted relations, not evolutionary tracks; binary evolution and Type Ia supernovae are absent.
-- No planets yet.
+- Planet formation is semi-analytic: no migration, moons or long-term dynamics, and star metallicity is the host
+  galaxy's current value.
 - WebGPU is used when available; the custom particle shader ships in both WGSL and GLSL. The end-to-end tests run on WebGL
   (headless Chrome).
 
@@ -155,7 +175,7 @@ Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tr
 1. **Foundation and cosmology** (done): engine, mathematics, cosmology, saves, cosmic-mode shell.
 2. **Astrophysics** (done): nucleosynthesis, halos and galaxies in the cosmic web, stellar populations from an IMF,
    stellar life stages, supernovae, click-to-inspect galaxies with an HR diagram.
-3. **Planets**: protoplanetary disks, planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
+3. **Planets** (done): protoplanetary disks, planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
 4. **Chemistry**: all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
    equilibrium, thermodynamics; Three.js molecular laboratory.
 5. **Adventure mode**: first-person exploration with Rapier physics, scanner, sampling, notebook, discovery database.

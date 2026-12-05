@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import type { SimEvent, InterventionSpec } from '@genesis/simulation';
 import type { SaveSummary } from '@genesis/storage';
 import { defaultUniverseConfig, type UniverseConfig, type UniverseView } from '@genesis/universe';
+import type { PlanetarySystem } from '@genesis/planetary';
 import type { FieldPayload, GalaxyDetail, NBodyPayload } from '../sim/protocol.ts';
 
-export type Screen = 'create' | 'cosmic';
+export type Screen = 'create' | 'cosmic' | 'system';
 export type Panel = 'inspector' | 'galaxy' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
 
 export interface QualitySettings {
@@ -40,6 +41,10 @@ interface GenesisState {
   saves: SaveSummary[];
   selectedGalaxy: string | null;
   galaxyDetail: GalaxyDetail | null;
+  system: PlanetarySystem | null;
+  selectedPlanet: number | null;
+  /** Years of system time per real second in the system view. */
+  systemSpeed: number;
   quality: QualitySettings;
   set(partial: Partial<GenesisState>): void;
   applyView(view: UniverseView, eventsFrom: number, tickMs: number, playing: boolean): void;
@@ -64,6 +69,9 @@ export const useGenesis = create<GenesisState>((set) => ({
   saves: [],
   selectedGalaxy: null,
   galaxyDetail: null,
+  system: null,
+  selectedPlanet: null,
+  systemSpeed: 0.1,
   quality: { pointSize: 0.6, brightness: 1, hardwareScaling: 1, preferWebGPU: true, showBox: true, showGalaxies: true },
   set: (partial) => set(partial),
   applyView: (view, eventsFrom, tickMs, playing) =>
