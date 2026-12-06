@@ -15,8 +15,8 @@ const discoveries = createDiscoveryStore();
 const SITE_LABELS: Record<string, string> = {
   gravity: 'Surface gravity',
   gravityEarth: 'Gravity (Earth = 1)',
-  jump: 'How high you can jump',
-  weight: 'Your weight (70 kg)',
+  jump: 'How high the rover can hop',
+  weight: 'Rover weight (180 kg)',
   temperature: 'Surface temperature',
   escape: 'Escape velocity',
   star: 'Size of the star in the sky',
@@ -35,6 +35,7 @@ export function SurfaceView() {
   const [scanned, setScanned] = useState<SampleSite | null>(null);
   const [panel, setPanel] = useState<'site' | 'notebook'>('site');
   const [ready, setReady] = useState(false);
+  const [mast, setMast] = useState(false);
   const renderer = useRef<SurfaceRenderer | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const preferWebGPU = useGenesis((s) => s.quality.preferWebGPU);
@@ -89,6 +90,7 @@ export function SurfaceView() {
       (window as unknown as { genesisSurface?: SurfaceRenderer }).genesisSurface = r;
       r.onNearest = setNearest;
       r.onScan = () => setScanned(r.nearest);
+      r.onMode = (m) => setMast(m === 'mast');
       r.onInteract = () => void collect(r.nearest);
       engine.runRenderLoop(() => r.scene.render());
       const onResize = () => engine.resize();
@@ -125,7 +127,7 @@ export function SurfaceView() {
           Chemistry lab
         </button>
       </header>
-      <div className="crosshair" />
+      {mast && <div className="crosshair" />}
       <div className="hud-hint">
         {nearest ? (
           <span data-testid="sample-prompt">
@@ -133,10 +135,9 @@ export function SurfaceView() {
           </span>
         ) : (
           <span>
-            Click to look around · <kbd>W</kbd>
-            <kbd>A</kbd>
-            <kbd>S</kbd>
-            <kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · glowing rings mark samples
+            <kbd>W</kbd>
+            <kbd>S</kbd> drive · <kbd>A</kbd>
+            <kbd>D</kbd> steer · <kbd>Shift</kbd> boost · <kbd>Space</kbd> hop · drag to orbit · <kbd>V</kbd> {mast ? 'chase' : 'mast'} camera
           </span>
         )}
       </div>
@@ -189,7 +190,7 @@ function SitePanel({ site, q, scanned, nearest, onCollect, onScan }: { site: Lan
       </div>
       {scanned && <SampleReadout s={scanned} />}
       <p className="muted small">
-        <KindBadge kind="fictional" /> Terrain shape and colours are procedural. Gravity, temperature, jump height and the star's size come from the planet model.
+        <KindBadge kind="fictional" /> Terrain shape and colours are procedural. Gravity, temperature, hop height and the star's size come from the planet model. The rover is an original design.
       </p>
     </div>
   );

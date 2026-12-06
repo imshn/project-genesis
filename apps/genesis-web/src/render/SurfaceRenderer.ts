@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
@@ -15,10 +15,17 @@ import { Scene } from '@babylonjs/core/scene';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { JUMP_SPEED, PATCH_HALF, type LandingSite, type SampleSite } from '@genesis/adventure';
 import { blackbodyColor } from './SystemRenderer.ts';
+import { buildRover, ROVER, type RoverModel } from './rover.ts';
 
 const GRID = 128;
-const EYE = 1.6;
-const PICK_RANGE = 3.5;
+/** Collider: a capsule 1.9 m tall and 1.5 m wide; its centre sits this far above the ground. */
+const HALF_HEIGHT = 0.95;
+const PICK_RANGE = 4;
+const DRIVE_SPEED = 4;
+const BOOST_SPEED = 8;
+const TURN_RATE = 1.4;
+
+export type CameraMode = 'chase' | 'mast';
 
 let rapierReady: Promise<void> | null = null;
 export function initPhysics(): Promise<void> {
@@ -27,7 +34,7 @@ export function initPhysics(): Promise<void> {
 }
 
 /**
- * First-person surface exploration. Terrain is a heightfield sampled from the landing site's
+ * Third-person rover exploration. Terrain is a heightfield sampled from the landing site's
  * height function; Rapier resolves collisions with a kinematic character controller, and gravity
  * is the planet's computed surface gravity, so jumps and falls follow real ballistics.
  */
@@ -40,8 +47,18 @@ export class SurfaceRenderer {
   private readonly controller: RAPIER.KinematicCharacterController;
   private readonly sampleMeshes = new Map<string, Mesh>();
   private readonly keys = new Set<string>();
+  private readonly rover: RoverModel;
+  private readonly tilt = Quaternion.Identity();
+  /** Rover heading (radians, 0 = +z). */
   private yaw = 0;
-  private pitch = 0;
+  /** Camera orbit around the rover, relative to its heading. */
+  private camYaw = 0;
+  private camPitch = 0.32;
+  private camDist = 7.5;
+  mode: CameraMode = 'chase';
+  private readonly camPos = new Vector3(0, 0, 0);
+  private camInit = false;
+  speed = 0;
   private vy = 0;
   private grounded = false;
   private airTime = 0;
@@ -51,6 +68,7 @@ export class SurfaceRenderer {
   onNearest: (s: SampleSite | null) => void = () => {};
   onInteract: () => void = () => {};
   onScan: () => void = () => {};
+  onMode: (m: CameraMode) => void = () => {};
   private readonly cleanup: (() => void)[] = [];
 
   constructor(engine: AbstractEngine, private readonly site: LandingSite, collected: ReadonlySet<string>) {
@@ -62,7 +80,7 @@ export class SurfaceRenderer {
       scene.fogDensity = 0.0045;
       scene.fogColor = new Color3(sr, sg, sb);
     }
-    this.camera = new UniversalCamera('eye', new Vector3(0, EYE, 0), scene);
+    this.camera = new UniversalCamera('eye', new Vector3(0, 3, -7), scene);
     this.camera.inputs.clear();
     this.camera.minZ = 0.05;
     this.camera.maxZ = 4000;
@@ -160,7 +178,7 @@ export class SurfaceRenderer {
     this.world = new RAPIER.World({ x: 0, y: -g, z: 0 });
     this.world.createCollider(RAPIER.ColliderDesc.heightfield(n, n, heights, { x: size, y: 1, z: size }));
     this.body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, site.height(0, 0) + 1.2, 0));
-    this.collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.3), this.body);
+    this.collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(HALF_HEIGHT - 0.75, 0.75), this.body);
     this.controller = this.world.createCharacterController(0.02);
     this.controller.enableAutostep(0.5, 0.2, true);
     this.controller.enableSnapToGround(0.5);
@@ -188,6 +206,8 @@ export class SurfaceRenderer {
       this.sampleMeshes.set(s.id, rock);
     }
 
+    this.rover = buildRover(scene);
+    this.rover.root.rotationQuaternion = Quaternion.Identity();
     this.bindInput(engine.getRenderingCanvas()!);
     let last = performance.now();
     scene.onBeforeRenderObservable.add(() => {
@@ -204,47 +224,57 @@ export class SurfaceRenderer {
       this.keys.add(e.code);
       if (e.code === 'KeyE') this.onInteract();
       if (e.code === 'KeyQ') this.onScan();
+      if (e.code === 'KeyV') {
+        this.mode = this.mode === 'chase' ? 'mast' : 'chase';
+        this.onMode(this.mode);
+      }
+      if (e.code === 'KeyC') {
+        this.camYaw = 0;
+        this.camPitch = 0.32;
+      }
       if (e.code === 'Space') e.preventDefault();
     };
     const upk = (e: KeyboardEvent) => this.keys.delete(e.code);
-    const move = (e: MouseEvent) => {
-      if (document.pointerLockElement !== canvas) return;
-      this.yaw += e.movementX * 0.0022;
-      this.pitch = Math.max(-1.4, Math.min(1.4, this.pitch + e.movementY * 0.0022));
+    const move = (e: PointerEvent) => {
+      // Drag with any mouse button to orbit the camera.
+      if (!e.buttons || e.target !== canvas) return;
+      this.camYaw += e.movementX * 0.0025;
+      this.camPitch = Math.max(this.mode === 'mast' ? -0.9 : 0.02, Math.min(1.3, this.camPitch + e.movementY * 0.0025));
     };
-    const click = () => {
-      if (document.pointerLockElement !== canvas) void canvas.requestPointerLock?.()?.catch?.(() => {});
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      this.camDist = Math.max(3.5, Math.min(25, this.camDist * Math.exp(e.deltaY * 0.001)));
     };
+    const click = () => canvas.focus();
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', upk);
-    window.addEventListener('mousemove', move);
+    window.addEventListener('pointermove', move);
     canvas.addEventListener('click', click);
+    canvas.addEventListener('wheel', wheel, { passive: false });
     this.cleanup.push(() => {
+      canvas.removeEventListener('wheel', wheel);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', upk);
-      window.removeEventListener('mousemove', move);
+      window.removeEventListener('pointermove', move);
       canvas.removeEventListener('click', click);
     });
   }
 
   private update(dt: number, t: number) {
     const k = this.keys;
-    // Arrow keys turn (for players without a mouse, and for tests).
-    if (k.has('ArrowLeft')) this.yaw -= 1.8 * dt;
-    if (k.has('ArrowRight')) this.yaw += 1.8 * dt;
-    if (k.has('ArrowUp')) this.pitch = Math.max(-1.4, this.pitch - 1.2 * dt);
-    if (k.has('ArrowDown')) this.pitch = Math.min(1.4, this.pitch + 1.2 * dt);
-    const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
-    const side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
-    const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? 8 : 3.5;
+    // Tank steering: W/S throttle, A/D (or arrows) turn; the wheels on each side spin at their own speed.
+    const throttle = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const steer = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    const top = k.has('ShiftLeft') || k.has('ShiftRight') ? BOOST_SPEED : DRIVE_SPEED;
+    // Ease towards the commanded speed (about 0.3 s), so the rover rolls rather than teleports.
+    this.speed += (throttle * top - this.speed) * Math.min(1, dt * 3.5);
+    if (Math.abs(this.speed) < 0.01 && !throttle) this.speed = 0;
+    const turn = steer * TURN_RATE * dt * (this.speed < -0.1 ? -1 : 1);
+    this.yaw += turn;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    let mx = (fwd * sin + side * cos) * speed * dt;
-    let mz = (fwd * cos - side * sin) * speed * dt;
-    if (fwd && side) {
-      mx *= Math.SQRT1_2;
-      mz *= Math.SQRT1_2;
-    }
+    const mx = sin * this.speed * dt;
+    const mz = cos * this.speed * dt;
     const g = this.site.gravity;
     if (this.grounded && k.has('Space')) {
       this.vy = JUMP_SPEED;
@@ -271,8 +301,8 @@ export class SurfaceRenderer {
     // Ground safety net (should never trigger with the heightfield present).
     const ground = this.site.height(next.x, next.z);
     if (next.y < ground - 2) this.body.setTranslation({ x: next.x, y: ground + 1.2, z: next.z }, true);
-    this.camera.position.set(next.x, next.y + EYE - 0.9, next.z);
-    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.placeRover(next, dt, turn);
+    this.placeCamera(next, dt);
 
     let best: SampleSite | null = null;
     let bestD = PICK_RANGE;
@@ -280,7 +310,8 @@ export class SurfaceRenderer {
       const mesh = this.sampleMeshes.get(s.id);
       if (!mesh) continue;
       mesh.rotation.y = t * 0.6;
-      const d = Math.hypot(s.x - next.x, s.z - next.z);
+      // Measured from the arm at the front of the rover.
+      const d = Math.hypot(s.x - (next.x + sin * 0.9), s.z - (next.z + cos * 0.9));
       if (d < bestD) {
         bestD = d;
         best = s;
@@ -290,6 +321,60 @@ export class SurfaceRenderer {
       this.nearest = best;
       this.onNearest(best);
     }
+  }
+
+  /** Put the rover on the terrain: its body follows the ground slope under the wheels; wheels spin with distance. */
+  private placeRover(p: { x: number; y: number; z: number }, dt: number, turn: number) {
+    const h = (x: number, z: number) => this.site.height(x, z);
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    const L = ROVER.length / 2;
+    const W = ROVER.halfTrack;
+    const fx = sin * L, fz = cos * L, rx = cos * W, rz = -sin * W;
+    const hf = h(p.x + fx, p.z + fz), hb = h(p.x - fx, p.z - fz), hr = h(p.x + rx, p.z + rz), hl = h(p.x - rx, p.z - rz);
+    const forward = new Vector3(2 * fx, hf - hb, 2 * fz).normalize();
+    const rightRaw = new Vector3(2 * rx, hr - hl, 2 * rz).normalize();
+    const up = Vector3.Cross(forward, rightRaw).normalize();
+    const right = Vector3.Cross(up, forward).normalize();
+    const target = Quaternion.RotationQuaternionFromAxis(right, up, forward);
+    Quaternion.SlerpToRef(this.tilt, target, Math.min(1, dt * 8), this.tilt);
+    const root = this.rover.root;
+    root.rotationQuaternion!.copyFrom(this.tilt);
+    root.position.set(p.x, p.y - HALF_HEIGHT, p.z);
+    for (const w of this.rover.wheels) {
+      const dist = this.speed * dt + w.side * turn * ROVER.halfTrack;
+      w.pivot.rotation.x += dist / ROVER.wheelRadius;
+    }
+    this.rover.head.rotation.y = this.mode === 'mast' ? this.camYaw : Math.sin(performance.now() / 2600) * 0.35;
+  }
+
+  private placeCamera(p: { x: number; y: number; z: number }, dt: number) {
+    if (this.mode === 'mast') {
+      // The rover's own camera on top of the mast.
+      const head = this.rover.head.getAbsolutePosition();
+      const a = this.yaw + this.camYaw;
+      const pitch = this.camPitch - 0.32;
+      this.camera.position.copyFrom(head).addInPlaceFromFloats(Math.sin(a) * 0.2, 0.05, Math.cos(a) * 0.2);
+      this.camera.setTarget(this.camera.position.add(new Vector3(Math.sin(a) * Math.cos(pitch), -Math.sin(pitch), Math.cos(a) * Math.cos(pitch))));
+      this.camInit = false;
+      return;
+    }
+    const a = this.yaw + this.camYaw;
+    const target = new Vector3(p.x, p.y + 0.6, p.z);
+    const want = new Vector3(
+      p.x - Math.sin(a) * Math.cos(this.camPitch) * this.camDist,
+      p.y + 0.6 + Math.sin(this.camPitch) * this.camDist,
+      p.z - Math.cos(a) * Math.cos(this.camPitch) * this.camDist,
+    );
+    // Never dip into a hill between the camera and the rover.
+    const floor = this.site.height(want.x, want.z) + 0.6;
+    if (want.y < floor) want.y = floor;
+    if (!this.camInit) {
+      this.camPos.copyFrom(want);
+      this.camInit = true;
+    } else Vector3.LerpToRef(this.camPos, want, Math.min(1, dt * 6), this.camPos);
+    this.camera.position.copyFrom(this.camPos);
+    this.camera.setTarget(target);
   }
 
   remove(id: string) {
@@ -307,7 +392,7 @@ export class SurfaceRenderer {
   /** Test/automation hook: position and state of the explorer. */
   telemetry() {
     const p = this.body.translation();
-    return { x: p.x, y: p.y, z: p.z, grounded: this.grounded, maxJumpHeight: this.maxJumpHeight, yaw: this.yaw };
+    return { x: p.x, y: p.y, z: p.z, grounded: this.grounded, maxJumpHeight: this.maxJumpHeight, yaw: this.yaw, speed: this.speed, mode: this.mode };
   }
 
   press(code: string, down: boolean) {

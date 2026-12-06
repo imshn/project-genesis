@@ -144,7 +144,7 @@ Open the lab from the start screen or the cosmic view. Raw data and the generato
 
 ## Adventure mode (Milestone 5)
 
-Land on any rocky or icy planet from the system view and explore a 512 m × 512 m patch on foot. Gravity, jump height,
+Land on any rocky or icy planet from the system view and explore a 512 m × 512 m patch in a third-person robotic rover. Gravity, hop height,
 temperature, the star's size in the sky and which volatiles are frozen, liquid or gaseous all come from the planet
 model; terrain shape is procedural (labelled fictional) and sample compositions are statistical. Physics is Rapier
 (heightfield + kinematic character controller) with the planet's own surface gravity. Collected samples and landings go
@@ -221,7 +221,7 @@ Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tr
 3. **Planets** (done): protoplanetary disks, planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
 4. **Chemistry** (done): all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
    equilibrium, thermodynamics; Three.js molecular laboratory.
-5. **Adventure mode** (done): first-person exploration with Rapier physics, scanner, sampling, notebook, discovery database.
+5. **Adventure mode** (done): third-person rover exploration with Rapier physics, scanner, sampling, notebook, discovery database.
 6. **Biology and evolution** (done): prebiotic chemistry hypotheses, genomes, metabolism, agent-based ecosystems, speciation.
 7. **Find-life campaign** (done): objectives, theory unlocks, discovery score and ranks, persisted per universe.
 

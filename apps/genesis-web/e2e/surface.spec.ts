@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 type Surface = { telemetry(): { x: number; y: number; z: number; grounded: boolean; maxJumpHeight: number }; press(code: string, down: boolean): void };
 
-test('land on a planet, walk to a sample, collect it and jump', async ({ page }) => {
+test('land, drive the rover to a sample, collect it and hop', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/');
   await page.getByTestId('seed-input').fill('planet-seed');
@@ -45,10 +45,11 @@ test('land on a planet, walk to a sample, collect it and jump', async ({ page })
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/07-surface.png' });
 
-  // Walk forward to the first sample, 7 m ahead.
+  // Drive forward to the first sample, 7 m ahead.
   await page.keyboard.down('KeyW');
   await expect(page.getByTestId('sample-prompt')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.up('KeyW');
+  await page.screenshot({ path: 'test-results/07b-rover.png' });
   await page.keyboard.press('KeyQ');
   await expect(page.getByTestId('sample-readout')).toBeVisible();
   await page.keyboard.press('KeyE');
@@ -59,7 +60,7 @@ test('land on a planet, walk to a sample, collect it and jump', async ({ page })
   // Jump: the peak height must match v²/2g from the planet's gravity (scanner value).
   await page.getByRole('button', { name: 'Scanner' }).click();
   const expected = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.qrow')].find((r) => r.textContent?.includes('How high you can jump'));
+    const rows = [...document.querySelectorAll('.qrow')].find((r) => r.textContent?.includes('How high the rover can hop'));
     return Number(rows?.querySelector('.qvalue')?.textContent?.replace(/[^0-9.eE+-]/g, ''));
   });
   await page.waitForFunction(() => (window as unknown as { genesisSurface: Surface }).genesisSurface.telemetry().grounded, null, { timeout: 10_000 });
@@ -70,6 +71,13 @@ test('land on a planet, walk to a sample, collect it and jump', async ({ page })
   const peak = await page.evaluate(() => (window as unknown as { genesisSurface: Surface }).genesisSurface.telemetry().maxJumpHeight);
   expect(peak).toBeGreaterThan(expected * 0.8);
   expect(peak).toBeLessThan(expected * 1.2);
+  // Third-person chase camera by default; V switches to the mast camera and back.
+  expect(await page.evaluate(() => (window as unknown as { genesisSurface: { telemetry(): { mode: string } } }).genesisSurface.telemetry().mode)).toBe('chase');
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/07c-mast-camera.png' });
+  expect(await page.evaluate(() => (window as unknown as { genesisSurface: { telemetry(): { mode: string } } }).genesisSurface.telemetry().mode)).toBe('mast');
+  await page.keyboard.press('KeyV');
   await page.getByTestId('leave-surface').click();
   await expect(page.getByTestId('system-panel')).toBeVisible();
 });
