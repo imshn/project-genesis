@@ -9,6 +9,7 @@ import { LifeView } from './components/LifeView.tsx';
 import { useEffect } from 'react';
 import { MissionTracker } from './components/MissionLog.tsx';
 import { SettingsButton, SettingsMenu } from './components/SettingsMenu.tsx';
+import { LineageCodex } from './components/LineageCodex.tsx';
 import { audio } from './audio/AudioEngine.ts';
 
 export function App() {
@@ -31,6 +32,7 @@ export function App() {
       <div className={`screen-fade screen-${screen}`} key={screen} />
       <SettingsButton />
       <SettingsMenu />
+      <LineageCodex />
       <TipToast />
       {screen === 'create' ? <CreateUniverse /> : screen === 'system' ? <SystemView /> : screen === 'lab' ? <LabView /> : screen === 'surface' ? <SurfaceView /> : screen === 'life' ? <LifeView /> : <CosmicView />}
       {screen !== 'create' && <MissionTracker />}

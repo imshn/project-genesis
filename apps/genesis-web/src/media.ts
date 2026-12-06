@@ -41,6 +41,8 @@ export const MEDIA = {
   theory: (id: string) => `art/theory-${id}.webp`,
   loading: (n: number) => `art/loading-${n}.webp`,
   voice: (key: string) => `audio/vo/${key}.mp3`,
+  /** Optional species portrait for the lineage codex; a code-drawn silhouette is shown without it. */
+  species: (id: string) => `art/species-${id}.webp`,
 } as const;
 
 export const LOADING_SCREENS = 4;

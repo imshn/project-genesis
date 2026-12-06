@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tip } from '../state/tips.ts';
 import { LoadingScreen } from './LoadingScreen.tsx';
 import { DeepTimePanel } from './DeepTimePanel.tsx';
+import { MindsPanel } from './MindsPanel.tsx';
 import { quantity, formatNumber } from '@genesis/core';
 import { prebioticHypotheses, lifePossible } from '@genesis/biology';
 import { useGenesis } from '../state/store.ts';
@@ -219,6 +220,7 @@ export function LifeView() {
             )}
             <Ecosystem snap={snap} />
             <DeepTimePanel planet={planet} />
+            <MindsPanel planet={planet} />
           </>
         )}
       </div>

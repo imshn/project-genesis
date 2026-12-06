@@ -408,3 +408,46 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .fauna-list .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 .surface-failure { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; gap: 12px; text-align: center; color: var(--text); background: rgba(4, 6, 13, 0.85); }
 .surface-failure code { font-size: 12px; color: #f0a0a0; max-width: 70vw; }
+
+/* Lineage codex and rise of minds */
+.codex { width: min(980px, 96vw); max-height: 92vh; }
+.codex .tabs { flex-wrap: wrap; }
+.lineage-steps { display: flex; gap: 4px; overflow-x: auto; padding: 6px 0 2px; }
+.lineage-steps .step { display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: 6px 4px; background: transparent; border-color: transparent; color: #9fb4d8; }
+.lineage-steps .step.active { border-color: var(--accent); color: var(--text); background: rgba(124, 196, 255, 0.1); }
+.lineage-steps .tiny { font-size: 10.5px; }
+.lineage-bars { margin: 10px 0 4px; font-size: 10.5px; }
+.lb-grid { stroke: rgba(255, 255, 255, 0.06); }
+.lb-now { stroke: var(--accent-2); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.lb-tick { fill: var(--muted); font-family: var(--mono); font-size: 10px; }
+.lb-name { fill: #a9b2c6; font-size: 10.5px; font-style: italic; }
+.lb-row { cursor: pointer; }
+.lb-row rect.lb-bar { fill: #4a5677; }
+.lb-row rect.lb-hit { fill: transparent; }
+.lb-row:hover rect.lb-hit { fill: rgba(255, 255, 255, 0.04); }
+.lb-row.rel-mainline rect.lb-bar { fill: var(--accent); }
+.lb-row.rel-living rect.lb-bar { fill: var(--established); }
+.lb-row.rel-debated rect.lb-bar { fill: var(--approximation); opacity: 0.75; }
+.lb-row.rel-side-branch rect.lb-bar { fill: #7d8aa8; opacity: 0.8; }
+.lb-row:hover text, .lb-row.sel text { fill: var(--text); }
+.lb-row.sel rect.lb-bar { stroke: #fff; stroke-width: 1.5; }
+.lineage-scrub { display: grid; grid-template-columns: 110px 1fr 190px; gap: 10px; align-items: center; }
+.species-card { display: grid; grid-template-columns: 130px 1fr; gap: 16px; margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.02); }
+.species-card h3 { margin: 0 0 4px; font-style: italic; }
+.sc-art { color: #c9d6ef; display: grid; place-items: start center; }
+.sc-art img { width: 128px; border-radius: 8px; }
+.silhouette { display: block; }
+.rel-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; margin-bottom: 6px; border: 1px solid var(--line); }
+.rel-tag.rel-mainline { color: var(--accent); }
+.rel-tag.rel-living { color: var(--established); }
+.rel-tag.rel-debated { color: var(--approximation); }
+.traits { margin: 6px 0; padding-left: 18px; }
+.debate { color: var(--approximation); }
+.minds-block { border: 1px solid rgba(255, 107, 125, 0.35); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.minds-block ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 700px) { .species-card { grid-template-columns: 1fr; } .lineage-scrub { grid-template-columns: 1fr; } }
+.lb-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-bottom: 8px; }
+.lb-legend i { display: inline-block; width: 14px; height: 8px; border-radius: 3px; background: #7d8aa8; vertical-align: middle; }
+.lb-legend .rel-mainline i { background: var(--accent); }
+.lb-legend .rel-living i { background: var(--established); }
+.lb-legend .rel-debated i { background: var(--approximation); }

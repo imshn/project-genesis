@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { resetTips } from '../state/tips.ts';
 import { GRAPHICS, useSettings, type GraphicsPreset } from '../state/settings.ts';
 import { audio } from '../audio/AudioEngine.ts';
+import { openCodex } from './LineageCodex.tsx';
 
 const PRESET_TEXT: Record<GraphicsPreset, string> = {
   low: 'No shadows, fewer rocks and particles, reduced resolution. For laptops and integrated graphics.',
@@ -16,6 +17,9 @@ export function SettingsButton() {
   const update = useSettings((s) => s.update);
   return (
     <div className="corner-buttons">
+      <button className="icon-btn" title="Earth's family trees: from the first cell to us" data-testid="codex-open" onClick={() => openCodex('humans')}>
+        🧬
+      </button>
       <button className="icon-btn" title={muted ? 'Unmute' : 'Mute'} data-testid="mute" onClick={() => update({ muted: !muted })}>
         {muted ? '🔇' : '🔊'}
       </button>
