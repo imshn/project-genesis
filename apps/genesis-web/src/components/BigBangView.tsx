@@ -6,6 +6,10 @@ import { BigBangRenderer } from '../render/BigBangRenderer.ts';
 import { audio } from '../audio/AudioEngine.ts';
 
 /** Story pacing: wall-clock seconds → log10 cosmic time, piecewise linear through each epoch. */
+/** Story seconds at which the hot Big Bang begins, and how long its blast plays. */
+const BLAST_START = 17;
+const BLAST_LENGTH = 7;
+
 function buildKnots(eu: EarlyUniverse): Array<[number, number]> {
   const L = Math.log10;
   const e = (id: string) => eu.epochs.find((x) => x.id === id)!.from;
@@ -14,15 +18,16 @@ function buildKnots(eu: EarlyUniverse): Array<[number, number]> {
     [7, e('inflation')],
     // inflation is exponential growth in linear time, so pace it linearly in t
     ...Array.from({ length: 10 }, (_, i): [number, number] => [7 + (i + 1), L(eu.tInflationStart + ((i + 1) / 10) * (eu.tInflationEnd - eu.tInflationStart))]),
-    [19, L(eu.tInflationEnd) + 0.6],
-    [24, -14],
-    [29, e('electroweak') + 1.5],
-    [37, -3.3],
-    [44, e('annihilation') + 0.4],
-    [55, L(eu.tBBN) + 0.9],
-    [62, 12.3],
-    [74, L(eu.tStar) + 0.25],
-    [82, eu.span[1]],
+    // the blast: hold near the end of inflation for a few seconds so it can be seen and heard
+    [BLAST_START + BLAST_LENGTH, L(eu.tInflationEnd) + 0.5],
+    [29, -14],
+    [34, e('electroweak') + 1.5],
+    [42, -3.3],
+    [49, e('annihilation') + 0.4],
+    [60, L(eu.tBBN) + 0.9],
+    [67, 12.3],
+    [79, L(eu.tStar) + 0.25],
+    [87, eu.span[1]],
   ];
 }
 
@@ -137,6 +142,8 @@ export function BigBangView() {
   const glRef = useRef<HTMLCanvasElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
   const story = useRef(0);
+  const shake = useRef(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(true);
   const playingRef = useRef(true);
   playingRef.current = playing;
@@ -163,23 +170,34 @@ export function BigBangView() {
     let last = performance.now();
     let lastUi = 0;
     let lastEpoch = '';
+    let lastLt = -100;
     const flashAt = Math.log10(eu.tInflationEnd);
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const before = story.current;
       if (playingRef.current) story.current = Math.min(total, story.current + dt * speedRef.current);
       const lt = storyToLog(knots, story.current);
       const s = eu.at(10 ** lt);
       // the flash of reheating: the hot Big Bang begins
-      const ltPrev = storyToLog(knots, before);
-      if (ltPrev < flashAt && lt >= flashAt) audio.cue('bang');
-      const flash = Math.max(0, 1 - Math.abs(lt - flashAt) / 0.5) * (lt >= flashAt ? 1 : 0.4);
+      if (lastLt < flashAt && lt >= flashAt && playingRef.current) {
+        audio.cue('bang');
+        shake.current = 1;
+      }
+      lastLt = lt;
+      const flash = lt >= flashAt ? Math.max(0, 1 - (story.current - BLAST_START) / 1.2) : 0;
+      // blast progress, 0 → 1 over the blast, then held; expansion keeps going for the rest of the story
+      const blast = lt >= flashAt ? Math.min(1, (story.current - BLAST_START) / BLAST_LENGTH) : -1;
+      const expansion = Math.max(0, story.current - BLAST_START);
+      if (wrapRef.current) {
+        shake.current = Math.max(0, shake.current - dt * 0.45);
+        const k = shake.current ** 2 * 14;
+        wrapRef.current.style.transform = k > 0.1 ? `translate(${(Math.random() - 0.5) * k}px, ${(Math.random() - 0.5) * k}px)` : '';
+      }
       if (s.epoch.id !== lastEpoch) {
         if (lastEpoch) audio.cue('whoosh');
         lastEpoch = s.epoch.id;
       }
-      r.draw(s, dt, flash);
+      r.draw(s, dt, flash, blast, expansion);
       if (now - lastUi > 90) {
         lastUi = now;
         setShown({ s, story: story.current });
@@ -214,8 +232,10 @@ export function BigBangView() {
 
   return (
     <div className="bigbang" data-testid="bigbang">
-      <canvas ref={glRef} className="bb-gl" />
-      <canvas ref={fxRef} className="bb-fx" />
+      <div className="bb-stage" ref={wrapRef}>
+        <canvas ref={glRef} className="bb-gl" />
+        <canvas ref={fxRef} className="bb-fx" />
+      </div>
       {error && <div className="surface-failure"><strong>The Big Bang could not be drawn.</strong><p>{error}</p></div>}
       <header className="topbar">
         <div className="brand small"><span className="brand-mark" />THE FIRST 380 000 YEARS</div>
@@ -233,6 +253,7 @@ export function BigBangView() {
             <p>{s.epoch.summary}</p>
             {s.epoch.id === 'planck' && <p className="bb-note">No point is drawn. The idea that everything began as a single point of infinite density is what the equations say if you trust them all the way back, but they stop working here. What was certainly tiny is the patch that grew into everything we can see.</p>}
             {s.epoch.id === 'inflation' && <p className="bb-note">The seed: a region about {sci(2 * eu.seedRadius, 'm')} across, {sci(1.7e-15 / (2 * eu.seedRadius), '').trim()} times smaller than a proton, holding only about {(eu.seedMass * 1000).toFixed(0)} grams of energy at {sci(eu.inflationDensity, 'kg/m³')}. Inflation's vacuum energy keeps the same density as space grows, so the total grows with it.</p>}
+            {s.epoch.id === 'reheating' && <p className="bb-note">Drawn as a blast so you can see the moment it begins. In reality there was no centre and no outside: every point of space heated up at once and has been moving apart from every other point ever since.</p>}
             {(s.epoch.id === 'qgp' || s.epoch.id === 'qcd') && <p className="bb-note">Close-up not to scale. Rings are antimatter. Here 6 of 40 quarks survive the annihilation so you can see them; the real survivors were about 1 in 1.6 billion.</p>}
           </section>
           <aside className="bb-dials">

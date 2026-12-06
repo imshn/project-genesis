@@ -17,9 +17,11 @@ test('the Big Bang plays from the first instant to first light and returns', asy
   await page.getByTestId('bigbang-play').click(); // pause
   await go(12);
   await expect(page.getByTestId('bigbang-epoch')).toContainText('Inflation');
-  await go(50);
+  await go(19);
+  await expect(page.getByTestId('bigbang-epoch')).toContainText('Reheating');
+  await go(56);
   await expect(page.getByTestId('bigbang-epoch')).toContainText('The first nuclei');
-  await go(70);
+  await go(76);
   await expect(page.getByTestId('bigbang-epoch')).toContainText('Recombination');
   await go(200);
   await expect(page.getByText('In about 100 million years')).toBeVisible();

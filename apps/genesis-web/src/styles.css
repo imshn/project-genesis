@@ -445,3 +445,4 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .bb-end { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); text-align: center; animation: bbIn 1.2s ease-out; }
 .bb-end p { font-size: 16px; color: #e6ecf7; text-shadow: 0 1px 8px #000; }
 @media (max-width: 900px) { .bb-dials { display: none; } .bb-epoch { right: 20px; max-width: none; } }
+.bb-stage { position: absolute; inset: -12px; }

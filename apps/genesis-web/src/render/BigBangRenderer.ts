@@ -20,6 +20,7 @@ in vec2 uv; out vec4 o;
 uniform vec2 uRes; uniform float uTime; uniform float uSeed;
 uniform float uPlanck; uniform float uInfl; uniform float uHeat; uniform vec3 uCol;
 uniform float uFog; uniform float uCmb; uniform float uFlash; uniform float uPatch; uniform float uTilt; uniform float uDark;
+uniform float uBlast; uniform float uExpand;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21) + uSeed); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -58,6 +59,9 @@ void main(){
     col += mix(vac * 0.35, vac * 1.2 + vec3(0.25, 0.2, 0.5) * exp(-r * r / max(rad * rad, 1e-6)), inside) * (1.0 - uHeat);
     col += vec3(0.8, 0.85, 1.0) * smoothstep(0.006, 0.0, abs(r - rad)) * 0.8 * (1.0 - uHeat);
   }
+  // Expansion: after the blast, space keeps stretching, so every feature drifts away from every other.
+  vec2 q0 = q;
+  q = q / (1.0 + uExpand);
   // Hot plasma: everywhere, glowing, with ripples of one part in 10⁵ (shown far stronger).
   if (uHeat > 0.0){
     float d = field(q * 3.5 + vec2(uTime * 0.01, 0.0));
@@ -80,7 +84,22 @@ void main(){
     col = mix(col, aged, uCmb);
     col *= 1.0 - uDark * 0.75;
   }
-  col += vec3(1.0, 0.97, 0.9) * uFlash;
+  // The blast: a white-hot core and a shock front racing outward, with radial streaks.
+  if (uBlast >= 0.0 && uBlast < 1.0){
+    float b = uBlast;
+    float front = 0.03 + pow(b, 0.7) * 1.5;
+    // beyond the front the cold inflaton field still shows; behind it, the fireball
+    float inside = smoothstep(front + 0.06, front - 0.06, r);
+    vec3 cold = vec3(0.12, 0.08, 0.3) * (0.6 + stretched(q0 * 6.0, 14.0) * 0.9);
+    col = mix(cold, col * (1.0 + (1.0 - b) * 0.6), inside);
+    float ring = exp(-pow((r - front) / (0.02 + b * 0.18), 2.0));
+    float core = exp(-r * r / (0.002 + b * b * 0.9)) * (1.0 - b);
+    float ang = atan(q0.y, q0.x);
+    float rays = pow(n(vec2(ang * 9.0, b * 2.0)), 3.0) * smoothstep(front, 0.0, r) * (1.0 - b);
+    vec3 hot = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.55, 0.85), b);
+    col += hot * (ring * 2.2 * (1.0 - b) + core * 4.0 + rays * 1.4);
+  }
+  col += vec3(1.0, 0.97, 0.9) * uFlash * 1.8;
   col *= 1.0 - 0.35 * smoothstep(0.5, 1.2, r);
   col = vec3(1.0) - exp(-col * 1.25); // filmic roll-off so the hottest moments glow instead of clipping
   o = vec4(pow(col, vec3(0.9)), 1.0);
@@ -108,8 +127,9 @@ export function plasmaColour(T: number): [number, number, number] {
     [6, [0.3, 0.5, 1.0]],
     [9, [0.42, 0.32, 1.0]],
     [11.5, [0.75, 0.3, 0.95]],
-    [15, [1.0, 0.45, 0.75]],
-    [28, [1.0, 0.85, 0.95]],
+    [15, [0.95, 0.4, 0.8]],
+    [18, [1.0, 0.42, 0.55]],
+    [28, [1.0, 0.62, 0.28]],
   ];
   const l = Math.log10(T);
   for (let i = 1; i < stops.length; i++) {
@@ -140,6 +160,7 @@ export class BigBangRenderer {
   private flashes: Array<{ x: number; y: number; life: number; color: string; size: number }> = [];
   private prev: { conf: number; anti: number; pos: number; neutrons: number; t: number } | null = null;
   private seedNum: number;
+  private lastBlast = -1;
   private clock = 0;
   private w = 1;
   private h = 1;
@@ -167,7 +188,7 @@ export class BigBangRenderer {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const k of ['uRes', 'uTime', 'uSeed', 'uPlanck', 'uInfl', 'uHeat', 'uCol', 'uFog', 'uCmb', 'uFlash', 'uPatch', 'uTilt', 'uDark']) this.u[k] = gl.getUniformLocation(prog, k);
+    for (const k of ['uRes', 'uTime', 'uSeed', 'uPlanck', 'uInfl', 'uHeat', 'uCol', 'uFog', 'uCmb', 'uFlash', 'uPatch', 'uTilt', 'uDark', 'uBlast', 'uExpand']) this.u[k] = gl.getUniformLocation(prog, k);
     this.ctx = fxCanvas.getContext('2d')!;
     let s = 0;
     for (const ch of seed) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
@@ -200,7 +221,7 @@ export class BigBangRenderer {
   }
 
   /** Draw the state at cosmic time t. dt is wall-clock seconds since the last frame. */
-  draw(s: EarlyState, dt: number, storyFlash: number) {
+  draw(s: EarlyState, dt: number, storyFlash: number, blast = -1, expansion = 0) {
     this.clock += dt;
     const eu = this.eu;
     const lt = Math.log10(s.t);
@@ -230,16 +251,18 @@ export class BigBangRenderer {
     gl.uniform1f(this.u.uPatch!, patch);
     gl.uniform1f(this.u.uTilt!, this.tilt);
     gl.uniform1f(this.u.uDark!, darkAges);
+    gl.uniform1f(this.u.uBlast!, blast);
+    gl.uniform1f(this.u.uExpand!, expansion * 0.04);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    this.particles(s, dt, hot);
+    this.particles(s, dt, hot, blast);
   }
 
-  private particles(s: EarlyState, dt: number, hot: boolean) {
+  private particles(s: EarlyState, dt: number, hot: boolean, blast = -1) {
     const ctx = this.ctx;
     const W = this.w;
     const H = this.h;
     ctx.clearRect(0, 0, W, H);
-    if (!hot) { this.prev = null; return; }
+    if (!hot) { this.prev = null; this.lastBlast = -1; return; }
     const T = s.temperature;
     const lT = Math.log10(T);
     // Two close-ups: the quark era (zoomed right in) cross-fades to the nucleon era (zoomed out).
@@ -274,6 +297,35 @@ export class BigBangRenderer {
 
     ctx.globalCompositeOperation = 'lighter';
     const step = Math.min(dt, 0.05);
+    if (blast >= 0 && this.lastBlast < 0) {
+      // the moment of the blast: every particle starts at the centre and is flung outward
+      for (const p of this.ps) {
+        const a = p.seed * Math.PI * 2 + p.i;
+        const d = 0.002 + Math.random() * 0.02;
+        p.x = 0.5 + Math.cos(a) * d * (H / W);
+        p.y = 0.5 + Math.sin(a) * d;
+        p.vx = Math.cos(a);
+        p.vy = Math.sin(a);
+      }
+    }
+    this.lastBlast = blast;
+    // outward flow: strong during the blast, then gentle (space expanding), weaker as it ages
+    const flow = blast >= 0 && blast < 1 ? 1.6 * (1 - blast) + 0.15 : blast >= 1 ? 0.03 : 0;
+    if (flow > 0) {
+      for (const p of this.ps) {
+        const dx = (p.x - 0.5) * W;
+        const dy = (p.y - 0.5) * H;
+        const d = Math.hypot(dx, dy) || 1;
+        const v = flow * step * (blast < 1 ? 160 : d);
+        p.x += ((dx / d) * v) / W;
+        p.y += ((dy / d) * v) / H;
+        if (blast >= 1 && (p.x < 0.01 || p.x > 0.99 || p.y < 0.01 || p.y > 0.99)) {
+          // a particle that drifts off screen is replaced by one from nearer the middle
+          p.x = 0.5 + (Math.random() - 0.5) * 0.5;
+          p.y = 0.5 + (Math.random() - 0.5) * 0.5;
+        }
+      }
+    }
     const drift = (p: P, v: number) => {
       p.x += p.vx * v * step;
       p.y += p.vy * v * step;
