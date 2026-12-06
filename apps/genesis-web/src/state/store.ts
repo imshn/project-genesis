@@ -5,7 +5,7 @@ import { defaultUniverseConfig, type UniverseConfig, type UniverseView } from '@
 import type { PlanetarySystem } from '@genesis/planetary';
 import type { FieldPayload, GalaxyDetail, NBodyPayload } from '../sim/protocol.ts';
 
-export type Screen = 'create' | 'cosmic' | 'system' | 'lab' | 'surface' | 'life';
+export type Screen = 'create' | 'bigbang' | 'cosmic' | 'system' | 'lab' | 'surface' | 'life';
 export type Panel = 'inspector' | 'galaxy' | 'journal' | 'interventions' | 'diagnostics' | 'saves';
 
 export interface QualitySettings {
