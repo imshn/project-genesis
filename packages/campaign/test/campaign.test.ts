@@ -86,8 +86,11 @@ describe('campaign progress', () => {
   it('completes the campaign when every objective is met', () => {
     const log: CampaignEvent[] = [visit('A'), ...['b', 'c', 'd', 'e', 'f'].map((p) => survey('A', `A ${p}`)), land('A', 'A b', facts({ inHabitableZone: true }), 'liquid'),
       ...[1, 2, 3, 4, 5].map((n) => sample(n)), assess('A', 'A b', ['warm-ponds']), assess('B', 'B b', ['vents']),
-      { type: 'terraformed', id: eventId.terraformed('A', 'A c'), universeSeed: U, at: at(), system: 'A', planet: 'A c', tSurface: 290, hypothesesMet: ['warm-ponds'], stable: true }, bio({ ticks: 1000, livingSpecies: 5, totalSpecies: 5, predators: true })];
+      { type: 'terraformed', id: eventId.terraformed('A', 'A c'), universeSeed: U, at: at(), system: 'A', planet: 'A c', tSurface: 290, hypothesesMet: ['warm-ponds'], stable: true }, bio({ ticks: 1000, livingSpecies: 5, totalSpecies: 5, predators: true }),
+      { type: 'deep-time', id: eventId.deepTime('A', 'A b'), universeSeed: U, at: at(), system: 'A', planet: 'A b', milestones: ['great-oxidation', 'complex-cells', 'forests', 'land-animals', 'giants'], myr: 3000, oxygen: 1 },
+      ...['x', 'y', 'z'].map((sp): CampaignEvent => ({ type: 'creature-scanned', id: eventId.creature('A', 'A b', sp), universeSeed: U, at: at(), system: 'A', planet: 'A b', species: sp, mass: 50 }))];
     const s = campaignState(log);
+    expect(s.theories.filter((x) => x.unlocked).map((x) => x.theory.id)).toEqual(expect.arrayContaining(['oxygenation', 'size-limits']));
     expect(s.complete).toBe(true);
     expect(s.current).toBeNull();
     expect(s.score).toBeGreaterThanOrEqual(1500);

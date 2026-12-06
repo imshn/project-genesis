@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tip } from '../state/tips.ts';
 import { LoadingScreen } from './LoadingScreen.tsx';
-import { withLife } from '../state/worlds.ts';
+import { withLife, deepFor, deepTimeWorld, useWorlds } from '../state/worlds.ts';
+import { faunaFor, floraFor, type CreatureSpec, type FloraSpec } from '@genesis/biology';
+import { formatMass } from './DeepTimePanel.tsx';
 import { formatNumber, quantity, type Quantity } from '@genesis/core';
 import { createLandingSite, moleFractions, siteEnvironment, volatilePhase, VOLATILES, type LandingSite, type SampleSite, type SiteEnvironment } from '@genesis/adventure';
 import { audio } from '../audio/AudioEngine.ts';
@@ -40,6 +42,16 @@ export function SurfaceView() {
     const living = { ...system, planets: system.planets.map((p, i) => (i === index ? withLife(p, system.star) : p)) };
     return createLandingSite(living, index, seed);
   }, [system, index, seed]);
+  // Forests and animals from this world's deep-time history (none until it has been run).
+  const biota = useMemo(() => {
+    if (!site) return null;
+    const deep = deepFor(site.planet.name);
+    if (!deep) return null;
+    const w = deepTimeWorld(site.planet, seed);
+    return { flora: floraFor(deep, w), fauna: faunaFor(deep, w) };
+  }, [site, seed]);
+  const [creatureNear, setCreatureNear] = useState<{ spec: CreatureSpec; distance: number } | null>(null);
+  const [creature, setCreature] = useState<CreatureSpec | null>(null);
   const [notes, setNotes] = useState<Discovery[]>([]);
   const [nearest, setNearest] = useState<SampleSite | null>(null);
   const [scanned, setScanned] = useState<SampleSite | null>(null);
@@ -75,9 +87,14 @@ export function SurfaceView() {
       const r = renderer.current;
       if (r) setClock({ time: r.timeOfDay, weather: r.env.weather });
     }, 1000);
+    const near = setInterval(() => {
+      const c = renderer.current?.creatureNear(30) ?? null;
+      setCreatureNear((old) => (old?.spec.id === c?.spec.id && Math.abs((old?.distance ?? 0) - (c?.distance ?? 0)) < 1 ? old : c));
+    }, 400);
     return () => {
       window.removeEventListener('keydown', onKey);
       clearInterval(timer);
+      clearInterval(near);
     };
   }, []);
   const renderer = useRef<SurfaceRenderer | null>(null);
@@ -105,6 +122,28 @@ export function SurfaceView() {
     })();
   }, [site]);
 
+  const scanCreature = async (spec: CreatureSpec) => {
+    if (!site || !system) return;
+    audio.cue('scan');
+    setCreature(spec);
+    setScanned(null);
+    setPanel('site');
+    setPanelOpen(true);
+    const first = useWorlds.getState().markScanned(site.planet.name, spec.id);
+    if (!first) return;
+    audio.cue('discovery');
+    void track({ type: 'creature-scanned', id: eventId.creature(system.star.name, site.planet.name, spec.id), system: system.star.name, planet: site.planet.name, species: spec.name, mass: spec.mass });
+    await discoveries.add({
+      id: `creature:${site.id}:${spec.id}`, kind: 'organism', universeSeed: seed, system: system.star.name, planet: site.planet.name,
+      title: `${spec.name} (${spec.plan === 'flyer' ? 'flyer' : spec.diet})`, foundAt: new Date().toISOString(),
+      readings: [
+        { label: 'Body mass', value: spec.mass, unit: 'kg', kind: 'fictional' },
+        { label: 'Body length', value: spec.length, unit: 'm', kind: 'approximation' },
+      ],
+    });
+    await refresh();
+  };
+
   const collect = async (s: SampleSite | null) => {
     if (!s || !site || !system) return;
     const mol = moleFractions(s.composition);
@@ -131,11 +170,14 @@ export function SurfaceView() {
       await mod.initPhysics();
       if (disposed) return engine.dispose();
       const existing = await discoveries.list(seed);
-      const r = new mod.SurfaceRenderer(engine, site, new Set(existing.map((d) => d.id)));
+      const r = new mod.SurfaceRenderer(engine, site, new Set(existing.map((d) => d.id)), biota ?? undefined);
+      if (r.life && r.life.count > 0) tip('animals');
       renderer.current = r;
       (window as unknown as { genesisSurface?: SurfaceRenderer }).genesisSurface = r;
       r.onNearest = setNearest;
       r.onScan = () => {
+        const c = r.creatureNear(30);
+        if (c) return void scanCreature(c.spec);
         if (!r.nearest) return;
         audio.cue('scan');
         setScanned(r.nearest);
@@ -196,7 +238,11 @@ export function SurfaceView() {
       {landed && (
         <>
           <div className="hud-hint">
-            {nearest ? (
+            {creatureNear && !nearest ? (
+              <span data-testid="creature-prompt">
+                {creatureNear.spec.name} {formatNumber(creatureNear.distance, 2)} m away. <kbd>Q</kbd> scan
+              </span>
+            ) : nearest ? (
               <span data-testid="sample-prompt">
                 {nearest.kind} sample in reach. <kbd>E</kbd> collect · <kbd>Q</kbd> scan
               </span>
@@ -222,7 +268,10 @@ export function SurfaceView() {
         </div>
         <div className="side-body">
           {panel === 'site' ? (
-            <SitePanel site={site} env={env} q={q} scanned={scanned} nearest={nearest} onCollect={() => void collect(nearest)} onScan={() => { setScanned(nearest); audio.cue('scan'); }} />
+            <>
+              {(creature || biota) && <LifeHere biota={biota} creature={creature} gravity={site.gravity} />}
+              <SitePanel site={site} env={env} q={q} scanned={scanned} nearest={nearest} onCollect={() => void collect(nearest)} onScan={() => { setScanned(nearest); audio.cue('scan'); }} />
+            </>
           ) : (
             <Notebook notes={notes} />
           )}
@@ -364,6 +413,32 @@ function LandingCard({ site, env }: { site: LandingSite; env: SiteEnvironment })
         </div>
         <div className="lc-skip">Press any key to skip</div>
       </div>
+    </div>
+  );
+}
+
+/** What lives here: the last animal scanned, and the plant and animal life of this world. */
+function LifeHere({ biota, creature, gravity }: { biota: { flora: FloraSpec; fauna: readonly CreatureSpec[] } | null; creature: CreatureSpec | null; gravity: number }) {
+  return (
+    <div className="life-here" data-testid="life-here">
+      {creature && (
+        <div data-testid="creature-readout">
+          <h3>{creature.name}</h3>
+          <QuantityRow label="Body mass" q={quantity(creature.mass, 'kg', 'fictional', 'biology.deeptime', { note: 'Drawn between 1 kg and the largest mass this gravity and oxygen allow.' })} />
+          <QuantityRow label="Body length" q={quantity(creature.length, 'm', 'approximation', 'biology.deeptime', { note: 'From mass, at the density of water.' })} />
+          <QuantityRow label="Leg thickness vs an Earth animal" q={quantity(creature.legFactor, '×', 'approximation', 'biology.deeptime', { note: 'Bone section ∝ √g at the same mass and stress.' })} />
+          <p className="muted small">
+            {creature.plan === 'flyer' ? 'A flyer' : creature.diet === 'hunter' ? 'A hunter' : 'A grazer'}, {formatMass(creature.mass)}. Under {formatNumber(gravity / 9.81, 2)} g its
+            legs are {creature.legFactor > 1.05 ? 'thicker' : creature.legFactor < 0.95 ? 'slimmer' : 'about as thick'} than an Earth animal of the same weight would need.
+          </p>
+        </div>
+      )}
+      {biota && biota.flora.treeHeight > 0 && (
+        <p className="muted small">Forests here grow up to {formatNumber(biota.flora.treeHeight, 2)} m tall, the most this gravity lets water climb a trunk or a trunk stand up.</p>
+      )}
+      <p className="muted small">
+        <KindBadge kind="fictional" /> Shapes, colours and behaviour of plants and animals are invented; their sizes follow the physical limits.
+      </p>
     </div>
   );
 }

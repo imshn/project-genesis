@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { vegetationColor } from '@genesis/biology';
+import { vegetationColor, type DeepTimeState, type DeepTimeWorld } from '@genesis/biology';
 import { isTerraformed, terraformPlanet, type HostStar, type Planet, type PlanetarySystem, type TerraformPlan } from '@genesis/planetary';
 import { useGenesis } from './store.ts';
 
@@ -11,6 +11,10 @@ import { useGenesis } from './store.ts';
 interface WorldRecord {
   plan?: TerraformPlan;
   living?: boolean;
+  /** Deep-time history of this world's biosphere, once the player has run it forward. */
+  deep?: DeepTimeState;
+  /** Creatures the rover has scanned here, by species id, with when they were first seen. */
+  scanned?: Record<string, number>;
 }
 
 const KEY = 'project-genesis-worlds-v1';
@@ -27,6 +31,8 @@ interface WorldsState {
   worlds: Record<string, WorldRecord>;
   setPlan(planet: string, plan: TerraformPlan | null): void;
   markLiving(planet: string): void;
+  setDeep(planet: string, deep: DeepTimeState | null): void;
+  markScanned(planet: string, species: string): boolean;
 }
 
 const seed = () => useGenesis.getState().config?.seed ?? 'genesis';
@@ -43,6 +49,24 @@ export const useWorlds = create<WorldsState>((set, get) => ({
     persist(worlds);
     set({ worlds });
     refreshSystem();
+  },
+  setDeep(planet, deep) {
+    const k = worldKey(planet);
+    const rec = { ...get().worlds[k] };
+    if (deep) rec.deep = deep;
+    else delete rec.deep;
+    const worlds = { ...get().worlds, [k]: rec };
+    persist(worlds);
+    set({ worlds });
+  },
+  markScanned(planet, species) {
+    const k = worldKey(planet);
+    const rec = get().worlds[k] ?? {};
+    if (rec.scanned?.[species]) return false;
+    const worlds = { ...get().worlds, [k]: { ...rec, scanned: { ...rec.scanned, [species]: Date.now() } } };
+    persist(worlds);
+    set({ worlds });
+    return true;
   },
   markLiving(planet) {
     const k = worldKey(planet);
@@ -92,5 +116,28 @@ export function systemWithLife(system: PlanetarySystem, worlds = useWorlds.getSt
 
 export function isLiving(planetName: string, worlds = useWorlds.getState().worlds): boolean {
   return !!worlds[worldKey(planetName)]?.living;
+}
+export function deepFor(planetName: string, worlds = useWorlds.getState().worlds): DeepTimeState | undefined {
+  return worlds[worldKey(planetName)]?.deep;
+}
+
+/**
+ * The inputs deep time needs, from the planet as it is now (terraforming included). The planet
+ * model has no surface pressure, so a world with an atmosphere is taken to have about 1 bar,
+ * the same assumption as its greenhouse (FICTIONAL placeholder).
+ */
+export function deepTimeWorld(planet: Planet, universeSeed = String(useGenesis.getState().config?.seed ?? 'genesis')): DeepTimeWorld {
+  const T = planet.tSurface;
+  const ocean = planet.surface.oceanFraction ?? 0;
+  const ice = planet.surface.iceCover ?? 0;
+  return {
+    seed: `${universeSeed}/${planet.name}`,
+    temperature: T,
+    gravity: planet.gravity,
+    pressure: planet.atmosphere ? 1 : 0,
+    insolation: planet.insolation,
+    liquidWater: planet.atmosphere && T > 273.15 && T < 373.15 && ocean > 0,
+    landFraction: Math.max(0, 1 - ocean - ice),
+  };
 }
 (globalThis as unknown as { genesisWorlds?: typeof useWorlds }).genesisWorlds = useWorlds;

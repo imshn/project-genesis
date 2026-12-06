@@ -76,6 +76,27 @@ export const campaignEventSchema = z.discriminatedUnion('type', [
     /** Whether the new climate lasts without continual effort. */
     stable: z.boolean(),
   }),
+  z.object({
+    ...base,
+    type: z.literal('deep-time'),
+    system: z.string(),
+    planet: z.string(),
+    /** Major transitions reached so far, in order. */
+    milestones: z.array(z.string()),
+    /** Million years run. */
+    myr: z.number(),
+    /** Atmospheric oxygen, fraction of Earth's present level. */
+    oxygen: z.number(),
+  }),
+  z.object({
+    ...base,
+    type: z.literal('creature-scanned'),
+    system: z.string(),
+    planet: z.string(),
+    species: z.string(),
+    /** Body mass, kg. */
+    mass: z.number(),
+  }),
 ]);
 export type CampaignEvent = z.infer<typeof campaignEventSchema>;
 export type CampaignEventType = CampaignEvent['type'];
@@ -90,4 +111,6 @@ export const eventId = {
   biosphere: (system: string, planet: string) => `biosphere:${system}/${planet}`,
   lab: (tool: string) => `lab:${tool}`,
   terraformed: (system: string, planet: string) => `terraformed:${system}/${planet}`,
+  deepTime: (system: string, planet: string) => `deep-time:${system}/${planet}`,
+  creature: (system: string, planet: string, species: string) => `creature:${system}/${planet}/${species}`,
 };

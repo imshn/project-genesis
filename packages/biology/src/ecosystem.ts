@@ -56,6 +56,22 @@ export interface HistoryPoint {
   readonly resource: number;
 }
 
+/** Everything needed to resume an ecosystem exactly where it stopped (plain JSON). */
+export interface EcosystemSave {
+  readonly version: 1;
+  readonly tick: number;
+  readonly births: number;
+  readonly deaths: number;
+  readonly nextId: number;
+  readonly nextSpecies: number;
+  readonly rng: [number, number, number, number];
+  readonly resources: number[];
+  /** Per organism: id, x, y, energy, age, species, generation, then the genome. */
+  readonly organisms: number[][];
+  readonly species: { id: number; parent: number | null; founder: number[]; bornTick: number; extinctTick: number | null; count: number; peak: number; name: string }[];
+  readonly history: HistoryPoint[];
+}
+
 const UPTAKE = 0.5;
 const COST = 0.03;
 const MOVE_COST = 0.006;
@@ -84,7 +100,7 @@ export class Ecosystem {
   deaths = 0;
   private nextId = 1;
   private nextSpecies = 1;
-  private readonly rng: Rng;
+  private rng: Rng;
   private readonly maxAgents: number;
   private readonly sigma: number;
   private readonly threshold: number;
@@ -307,6 +323,44 @@ export class Ecosystem {
       resource: res / this.resources.length,
     });
     if (this.history.length > 2000) this.history.splice(0, this.history.length - 2000);
+  }
+
+  /** A JSON-safe copy of the full state; `Ecosystem.restore` continues it bit for bit. */
+  save(): EcosystemSave {
+    return {
+      version: 1,
+      tick: this.tick,
+      births: this.births,
+      deaths: this.deaths,
+      nextId: this.nextId,
+      nextSpecies: this.nextSpecies,
+      rng: [...this.rng.getState()] as [number, number, number, number],
+      resources: Array.from(this.resources),
+      organisms: this.organisms.map((o) => [o.id, o.x, o.y, o.energy, o.age, o.species, o.generation, ...o.genome]),
+      species: [...this.species.values()].map((s) => ({ ...s, founder: Array.from(s.founder) })),
+      history: this.history.slice(-300),
+    };
+  }
+
+  static restore(options: EcosystemOptions, data: EcosystemSave): Ecosystem {
+    const e = new Ecosystem({ ...options, initialCount: 0 });
+    e.species.clear();
+    e.organisms.length = 0;
+    e.history.length = 0;
+    e.tick = data.tick;
+    e.births = data.births;
+    e.deaths = data.deaths;
+    e.nextId = data.nextId;
+    e.nextSpecies = data.nextSpecies;
+    e.rng = Rng.fromState(data.rng);
+    e.resources.set(data.resources);
+    for (const s of data.species) e.species.set(s.id, { ...s, founder: Float64Array.from(s.founder) });
+    for (const r of data.organisms) {
+      const genome = Float64Array.from(r.slice(7));
+      e.organisms.push({ id: r[0], x: r[1], y: r[2], energy: r[3], age: r[4], species: r[5], generation: r[6], genome, traits: phenotype(genome) });
+    }
+    e.history.push(...data.history);
+    return e;
   }
 
   /** Living species, most numerous first. */

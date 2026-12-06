@@ -29,6 +29,8 @@ import { terrainDetail, tileFbm } from './surface/textures.ts';
 import { blackbodyColor } from './SystemRenderer.ts';
 import { buildRover, ROVER, type RoverModel } from './rover.ts';
 import { attachRoverModel, scatterPlants } from './surface/models.ts';
+import { SurfaceLife } from './surface/life.ts';
+import type { CreatureSpec, FloraSpec } from '@genesis/biology';
 
 /** Collider: a capsule 1.9 m tall and 1.5 m wide; its centre sits this far above the ground. */
 const HALF_HEIGHT = 0.95;
@@ -109,8 +111,10 @@ export class SurfaceRenderer {
   onScan: () => void = () => {};
   onMode: (m: CameraMode) => void = () => {};
   private readonly cleanup: (() => void)[] = [];
+  /** Forests and animals, when the world's biosphere has reached them in deep time. */
+  readonly life: SurfaceLife | null = null;
 
-  constructor(engine: AbstractEngine, private readonly site: LandingSite, collected: ReadonlySet<string>) {
+  constructor(engine: AbstractEngine, private readonly site: LandingSite, collected: ReadonlySet<string>, biota?: { flora: FloraSpec; fauna: readonly CreatureSpec[] }) {
     const scene = (this.scene = new Scene(engine));
     const profile = (this.profile = GRAPHICS[useSettings.getState().graphics]);
     const env = (this.env = siteEnvironment(site));
@@ -318,13 +322,21 @@ export class SurfaceRenderer {
       if (ms && this.shadows) for (const m of ms) this.shadows.addShadowCaster(m);
     });
     const vegetation = site.planet.surface.vegetation;
+    const cover = biota?.flora.cover ?? 0;
     if (vegetation)
-      void scatterPlants(scene, site, vegetation, Math.round(profile.rocks * 0.6), site.gravity).then((plant) => {
+      void scatterPlants(scene, site, vegetation, Math.round(profile.rocks * 0.6 * (1 + 2 * cover)), site.gravity).then((plant) => {
         if (plant && this.shadows) {
           this.shadows.addShadowCaster(plant);
           plant.receiveShadows = true;
         }
       });
+    if (biota && (biota.flora.treeHeight > 2 || biota.fauna.length > 0)) {
+      this.life = new SurfaceLife(
+        scene, site, biota.flora, biota.fauna, vegetation ?? [0.2, 0.38, 0.16], Math.min(1.5, profile.rocks / GRAPHICS.high.rocks + 0.3),
+        (x, y, z, r, h) => void this.world.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y + h / 2, z)),
+        (m) => this.shadows?.addShadowCaster(m),
+      );
+    }
     this.weather = new Weather(scene, env, site.gravity, profile.particles, [base[0], base[1], base[2]]);
 
     // Post-processing: filmic tone mapping everywhere; bloom and ambient occlusion on High and Ultra.
@@ -359,6 +371,10 @@ export class SurfaceRenderer {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       this.update(dt, now / 1000);
+      if (this.life) {
+        const p = this.body.translation();
+        this.life.update(dt, { x: p.x, z: p.z });
+      }
     });
   }
 
@@ -618,7 +634,15 @@ export class SurfaceRenderer {
     else this.keys.delete(code);
   }
 
+  /** The closest animal within `range` metres of the rover. */
+  creatureNear(range = 30): { spec: CreatureSpec; distance: number } | null {
+    if (!this.life) return null;
+    const p = this.body.translation();
+    return this.life.nearest(p.x, p.z, range);
+  }
+
   dispose() {
+    this.life?.dispose();
     audio.stopRover();
     this.weather.dispose();
     for (const c of this.cleanup) c();

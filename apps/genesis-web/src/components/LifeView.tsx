@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tip } from '../state/tips.ts';
 import { LoadingScreen } from './LoadingScreen.tsx';
+import { DeepTimePanel } from './DeepTimePanel.tsx';
 import { quantity, formatNumber } from '@genesis/core';
 import { prebioticHypotheses, lifePossible } from '@genesis/biology';
 import { useGenesis } from '../state/store.ts';
@@ -8,7 +9,9 @@ import type { LifeRequest, LifeSnapshot } from '../sim/life.worker.ts';
 import { QuantityRow, KindBadge } from './QuantityRow.tsx';
 import { eventId } from '@genesis/campaign';
 import { track } from '../state/campaign.ts';
-import { useWorlds } from '../state/worlds.ts';
+import { useWorlds, worldKey } from '../state/worlds.ts';
+import { biosphereKey } from '../sim/biosphere.ts';
+import { kvGet } from '../state/kv.ts';
 
 const hueColor = (h: number, l = 60) => `hsl(${Math.round(h * 360)} 75% ${l}%)`;
 
@@ -26,6 +29,22 @@ export function LifeView() {
     void track({ type: 'life-assessed', id: eventId.assessed(system.star.name, planet.name), system: system.star.name, planet: planet.name, hypothesesMet: met });
   }, [hyps]);
   const [seeded, setSeeded] = useState(false);
+  /** True when the next start should replace any saved biosphere instead of resuming it. */
+  const fresh = useRef(false);
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    if (!planet) return;
+    let live = true;
+    setChecked(false);
+    void kvGet(biosphereKey(worldKey(planet.name))).then((rec) => {
+      if (!live) return;
+      if (rec) setSeeded(true);
+      setChecked(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [planet?.name]);
   const [attempt, setAttempt] = useState(0);
   const [snap, setSnap] = useState<LifeSnapshot | null>(null);
   const [speed, setSpeed] = useState(5);
@@ -45,6 +64,8 @@ export function LifeView() {
     };
     const req: LifeRequest = {
       type: 'init',
+      key: biosphereKey(worldKey(planet.name)),
+      resume: !fresh.current,
       options: {
         seed: `${config?.seed ?? 'genesis'}/${system.star.name}/${planet.name}/life/${attempt}`,
         temperature: planet.tSurface,
@@ -52,6 +73,7 @@ export function LifeView() {
         insolation: planet.insolation,
       },
     };
+    fresh.current = false;
     busy.current = true;
     w.postMessage(req);
     let raf = 0;
@@ -65,7 +87,9 @@ export function LifeView() {
     (window as unknown as { genesisLife?: () => LifeSnapshot | null }).genesisLife = () => snapRef.current;
     return () => {
       cancelAnimationFrame(raf);
-      w.terminate();
+      // Save the latest state before the worker goes away.
+      w.postMessage({ type: 'save' } satisfies LifeRequest);
+      setTimeout(() => w.terminate(), 400);
     };
   }, [seeded, planet, system, attempt]);
   const snapRef = useRef<LifeSnapshot | null>(null);
@@ -125,7 +149,9 @@ export function LifeView() {
         )}
       </header>
       <div className="lab-body">
-        {!seeded ? (
+        {!checked ? (
+          <LoadingScreen text="Looking for a saved biosphere…" seed={planet.name} />
+        ) : !seeded ? (
           <div className="lab-grid">
             <div className="card">
               <h2>How might life begin here?</h2>
@@ -161,7 +187,14 @@ export function LifeView() {
                 starlight or by eating each other, pay metabolic costs that follow Kleiber's law and the metabolic theory of ecology, and pass mutated genes to
                 their offspring. Adaptation, predators and new species emerge from who survives.
               </p>
-              <button className="primary big" data-testid="seed-life" onClick={() => setSeeded(true)}>
+              <button
+                className="primary big"
+                data-testid="seed-life"
+                onClick={() => {
+                  fresh.current = true;
+                  setSeeded(true);
+                }}
+              >
                 Seed a single-celled ancestor
               </button>
             </div>
@@ -173,12 +206,19 @@ export function LifeView() {
             {snap.organisms.length === 0 && (
               <div className="extinct-banner" data-testid="extinct">
                 Life died out after {snap.tick} ticks: no lineage could survive {formatNumber(planet.tSurface, 4)} K on this world.{' '}
-                <button className="small" onClick={() => setAttempt(attempt + 1)}>
+                <button
+                  className="small"
+                  onClick={() => {
+                    fresh.current = true;
+                    setAttempt(attempt + 1);
+                  }}
+                >
                   Try another ancestor
                 </button>
               </div>
             )}
             <Ecosystem snap={snap} />
+            <DeepTimePanel planet={planet} />
           </>
         )}
       </div>

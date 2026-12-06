@@ -25,12 +25,17 @@ export interface CampaignStats {
   labTools: Set<string>;
   /** Planet key → result of the latest terraforming. */
   terraformed: Map<string, { hypothesesMet: string[]; stable: boolean }>;
+  /** Planet key → deep-time transitions reached and oxygen level. */
+  deepTime: Map<string, { milestones: string[]; oxygen: number }>;
+  /** Creature species scanned on any surface (planet key / species). */
+  creatures: Map<string, number>;
 }
 
 export function computeStats(events: readonly CampaignEvent[]): CampaignStats {
   const s: CampaignStats = {
     systems: new Set(), surveyed: new Map(), landed: new Map(), samples: 0, elements: new Set(),
     assessed: new Map(), sparkSystems: new Set(), biospheres: new Map(), labTools: new Set(), terraformed: new Map(),
+    deepTime: new Map(), creatures: new Map(),
   };
   const seen = new Set<string>();
   for (const e of events) {
@@ -76,6 +81,12 @@ export function computeStats(events: readonly CampaignEvent[]): CampaignStats {
         break;
       case 'terraformed':
         s.terraformed.set(key, { hypothesesMet: e.hypothesesMet, stable: e.stable });
+        break;
+      case 'deep-time':
+        s.deepTime.set(key, { milestones: e.milestones, oxygen: e.oxygen });
+        break;
+      case 'creature-scanned':
+        s.creatures.set(`${key}/${e.species}`, e.mass);
         break;
     }
     seen.add(e.id);
@@ -160,7 +171,27 @@ export const OBJECTIVES: readonly Objective[] = [
     progress: (s) => Math.min(1, [...s.biospheres.values()].filter((b) => b.predators).length),
   },
   {
-    id: 'second-genesis', chapter: 6, title: 'Second genesis', goal: 'Find life-starting conditions in 2 different star systems.', bonus: 250, target: 2,
+    id: 'complex-cells', chapter: 6, title: 'Complex cells', goal: 'Run a living world through deep time until complex cells evolve.', bonus: 150, target: 1,
+    hint: 'Once a biosphere has lasted 200 steps, open Deep time in the Life view and run it forward. Oxygen has to build up first.',
+    progress: (s) => Math.min(1, [...s.deepTime.values()].filter((d) => d.milestones.includes('complex-cells')).length),
+  },
+  {
+    id: 'forests', chapter: 6, title: 'Forests', goal: 'Grow forests on a world.', bonus: 200, target: 1,
+    hint: 'Plants need land, an ozone shield (oxygen) and liquid water before they can leave the sea.',
+    progress: (s) => Math.min(1, [...s.deepTime.values()].filter((d) => d.milestones.includes('forests')).length),
+  },
+  {
+    id: 'field-guide', chapter: 6, title: 'Field guide', goal: 'Scan 3 species of animal on a planet’s surface.', bonus: 200, target: 3,
+    hint: 'Land on a world where animals have reached land, drive close to one and press Q.',
+    progress: (s) => Math.min(3, s.creatures.size),
+  },
+  {
+    id: 'giants', chapter: 6, title: 'Giants', goal: 'Evolve giants: land animals as large as the world’s gravity allows.', bonus: 250, target: 1,
+    hint: 'Giants need forests to feed them and air at least half as oxygen-rich as Earth’s.',
+    progress: (s) => Math.min(1, [...s.deepTime.values()].filter((d) => d.milestones.includes('giants')).length),
+  },
+  {
+    id: 'second-genesis', chapter: 7, title: 'Second genesis', goal: 'Find life-starting conditions in 2 different star systems.', bonus: 250, target: 2,
     hint: 'Go back to the cosmic web and search other galaxies.',
     progress: (s) => Math.min(2, s.sparkSystems.size),
   },
@@ -261,6 +292,22 @@ export const THEORIES: readonly Theory[] = [
       'Predators and prey can cycle: prey boom, predators multiply, prey crash, predators starve. Lotka and Volterra first wrote this down as a pair of equations. Real food webs damp these swings with many species and refuges.',
     citation: 'Lotka (1925), Elements of Physical Biology; Volterra (1926), Nature 118, 558.',
     unlocked: (s) => [...s.biospheres.values()].some((b) => b.predators),
+  },
+  {
+    id: 'oxygenation', title: 'How the air filled with oxygen',
+    unlock: 'Run deep time until oxygen builds up in the air.',
+    summary:
+      'Microbes that split water with sunlight released oxygen for hundreds of millions of years before it could stay in the air: iron in the oceans and gases from volcanoes soaked it up first. Only once those sinks were used up did oxygen rise, in the Great Oxidation Event about 2.4 billion years ago. Complex cells, large bodies and the ozone layer all came after.',
+    citation: 'Lyons, Reinhard & Planavsky (2014), Nature 506, 307; Catling & Zahnle (2020), Science Advances 6, eaax1420.',
+    unlocked: (s) => [...s.deepTime.values()].some((d) => d.milestones.includes('great-oxidation')),
+  },
+  {
+    id: 'size-limits', title: 'How big can life get?',
+    unlock: 'Grow forests or evolve land animals.',
+    summary:
+      'The largest living things on Earth jumped in size twice, each time after oxygen rose. Gravity sets hard limits too: a tree can only pull water about 120 m up on Earth, and weaker gravity lets it grow taller before it buckles. Bones must carry weight that grows faster than their strength (the square–cube law), so on a world with twice Earth’s gravity the largest land animal would be about eight times lighter.',
+    citation: 'Payne et al. (2009), PNAS 106, 24; Koch et al. (2004), Nature 428, 851; Greenhill (1881), Proc. Camb. Phil. Soc. 4, 65; Haldane (1926), On Being the Right Size.',
+    unlocked: (s) => [...s.deepTime.values()].some((d) => d.milestones.includes('forests') || d.milestones.includes('land-animals')),
   },
 ];
 

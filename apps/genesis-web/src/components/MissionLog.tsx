@@ -12,7 +12,8 @@ const CHAPTER_LINES: Record<number, string> = {
   3: 'Life as we know it needs liquid water. Find a world that can hold it.',
   4: 'Test the ideas about how life begins, then give it a chance to start.',
   5: 'Let evolution run. Watch lineages split, and see who learns to hunt.',
-  6: 'One world is a curiosity. Two would be a pattern.',
+  6: 'Run a living world forward through deep time. Oxygen, complex cells, forests and giants: what can this world become?',
+  7: 'One world is a curiosity. Two would be a pattern.',
 };
 
 const CHAPTERS: Record<number, string> = {
@@ -21,7 +22,8 @@ const CHAPTERS: Record<number, string> = {
   3: 'Habitable worlds',
   4: 'Life',
   5: 'Evolution',
-  6: 'Beyond one star',
+  6: 'Deep time',
+  7: 'Beyond one star',
 };
 
 /** Compact objective tracker at the top of every screen, the full log on click, and unlock toasts. */
@@ -63,7 +65,7 @@ export function MissionTracker() {
   }, [st.chapter, loadedSeed]);
   useEffect(() => {
     if (st.chapter >= 2) tip('log');
-    if (st.chapter >= 6) tip('second');
+    if (st.chapter >= 7) tip('second');
   }, [st.chapter]);
   const chapterArt = useMedia(card != null ? MEDIA.chapter(card) : null);
   return (

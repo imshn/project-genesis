@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useSettings } from './settings.ts';
 import { MEDIA, probeMedia } from '../media.ts';
+import { useGenesis } from './store.ts';
 
 /**
  * One-time tutorial hints. Each shows once per device, in order, and is read aloud when a
@@ -28,6 +29,8 @@ export const TIPS = {
   plants: 'Plants take colours that suit their star. Under a red sun, leaves can look almost black.',
   log: 'Open the mission log to see your objectives and the theories you have unlocked.',
   second: 'One living world is a curiosity. Find a second, and it becomes a pattern.',
+  deep: 'Run deep time to see what this biosphere becomes over millions of years. Oxygen has to build up before anything large can live.',
+  animals: 'Animals live here. Drive close to one and press Q to add it to your field guide.',
 } as const;
 
 export type TipKey = keyof typeof TIPS;
@@ -46,9 +49,15 @@ function loadSeen(): Set<string> {
   return seenCache;
 }
 
+interface Queued {
+  key: TipKey;
+  /** The screen the hint belongs to; it is dropped if the player has moved on. */
+  screen: string;
+}
+
 interface TipsState {
   current: TipKey | null;
-  queue: TipKey[];
+  queue: Queued[];
 }
 
 export const useTips = create<TipsState>(() => ({ current: null, queue: [] }));
@@ -57,6 +66,10 @@ let voice: HTMLAudioElement | null = null;
 let timer = 0;
 
 function show(key: TipKey) {
+  // A hint counts as seen once it is actually shown.
+  const seen = loadSeen();
+  seen.add(key);
+  localStorage.setItem(STORE, JSON.stringify([...seen]));
   useTips.setState({ current: key });
   clearTimeout(timer);
   timer = window.setTimeout(dismissTip, MIN_MS);
@@ -80,10 +93,9 @@ export function tip(key: TipKey) {
   const seen = loadSeen();
   if (seen.has(key) || !useSettings.getState().tutorials) return;
   const { current, queue } = useTips.getState();
-  if (seen.has(key) || current === key || queue.includes(key)) return;
-  seen.add(key);
-  localStorage.setItem(STORE, JSON.stringify([...seen]));
-  if (current) useTips.setState({ queue: [...queue, key] });
+  if (current === key || queue.some((q) => q.key === key)) return;
+  const screen = useGenesis.getState().screen;
+  if (current) useTips.setState({ queue: [...queue, { key, screen }] });
   else show(key);
 }
 
@@ -91,9 +103,11 @@ export function dismissTip() {
   clearTimeout(timer);
   voice?.pause();
   voice = null;
-  const [next, ...rest] = useTips.getState().queue;
+  const screen = useGenesis.getState().screen;
+  const queue = useTips.getState().queue.filter((q) => q.screen === screen);
+  const [next, ...rest] = queue;
   useTips.setState({ current: null, queue: rest });
-  if (next) timer = window.setTimeout(() => show(next), 600);
+  if (next) timer = window.setTimeout(() => show(next.key), 600);
 }
 
 /** Forget which hints were shown, so they play again. */

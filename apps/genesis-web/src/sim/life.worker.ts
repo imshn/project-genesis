@@ -1,5 +1,8 @@
 /// <reference lib="webworker" />
 import { Ecosystem, type EcosystemOptions } from '@genesis/biology';
+import { kvGet, kvSet } from '../state/kv.ts';
+
+import { type BiosphereRecord } from './biosphere.ts';
 
 export interface LifeSnapshot {
   tick: number;
@@ -16,9 +19,22 @@ export interface LifeSnapshot {
   temperatureAt: number[];
 }
 
-export type LifeRequest = { type: 'init'; options: EcosystemOptions } | { type: 'run'; ticks: number };
+export type LifeRequest = { type: 'init'; options: EcosystemOptions; key: string; resume: boolean } | { type: 'run'; ticks: number } | { type: 'save' };
 
 let eco: Ecosystem | null = null;
+let ecoOptions: EcosystemOptions | null = null;
+let saveKey = '';
+let lastSave = 0;
+
+/** Save at most every 3 s while running, and whenever asked. */
+async function save(force = false) {
+  if (!eco || !ecoOptions || !saveKey) return;
+  const now = Date.now();
+  if (!force && now - lastSave < 3000) return;
+  lastSave = now;
+  const rec: BiosphereRecord = { options: ecoOptions, data: eco.save(), savedAt: now };
+  await kvSet(saveKey, rec);
+}
 
 function snapshot(): LifeSnapshot {
   const e = eco!;
@@ -51,10 +67,27 @@ function snapshot(): LifeSnapshot {
   };
 }
 
-self.onmessage = (ev: MessageEvent<LifeRequest>) => {
+self.onmessage = async (ev: MessageEvent<LifeRequest>) => {
   const m = ev.data;
-  if (m.type === 'init') eco = new Ecosystem(m.options);
-  else if (eco) eco.run(m.ticks);
+  if (m.type === 'init') {
+    saveKey = m.key;
+    const rec = m.resume ? await kvGet<BiosphereRecord>(m.key) : undefined;
+    if (rec && rec.data?.version === 1) {
+      // Keep the original seed, but use the planet as it is now (it may have been terraformed).
+      ecoOptions = { ...rec.options, temperature: m.options.temperature, temperatureRange: m.options.temperatureRange, insolation: m.options.insolation };
+      eco = Ecosystem.restore(ecoOptions, rec.data);
+    } else {
+      ecoOptions = m.options;
+      eco = new Ecosystem(m.options);
+      await save(true);
+    }
+  } else if (m.type === 'save') {
+    await save(true);
+    return;
+  } else if (eco) {
+    eco.run(m.ticks);
+    void save();
+  }
   if (eco) {
     const s = snapshot();
     (self as unknown as DedicatedWorkerGlobalScope).postMessage(s, [s.organisms.buffer, s.resources.buffer]);
