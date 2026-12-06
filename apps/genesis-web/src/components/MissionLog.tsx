@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { audio } from '../audio/AudioEngine.ts';
 import { useCampaign, loadCampaign, resetCampaign } from '../state/campaign.ts';
 import { useGenesis } from '../state/store.ts';
 import { KindBadge } from './QuantityRow.tsx';
+
+const CHAPTER_LINES: Record<number, string> = {
+  1: 'Somewhere among these stars there may be a world where life can begin. Find a star and look at its planets.',
+  2: 'Readings from orbit only go so far. Take the rover down and touch the ground.',
+  3: 'Life as we know it needs liquid water. Find a world that can hold it.',
+  4: 'Test the ideas about how life begins, then give it a chance to start.',
+  5: 'Let evolution run. Watch lineages split, and see who learns to hunt.',
+  6: 'One world is a curiosity. Two would be a pattern.',
+};
 
 const CHAPTERS: Record<number, string> = {
   1: 'Scout',
@@ -24,8 +34,40 @@ export function MissionTracker() {
     void loadCampaign();
   }, [seed]);
   const cur = st.current;
+  // Sounds for unlocks.
+  const lastToast = useRef(0);
+  useEffect(() => {
+    const t = toasts[toasts.length - 1];
+    if (!t || t.key <= lastToast.current) return;
+    lastToast.current = t.key;
+    audio.cue(t.kind === 'objective' ? 'objective' : t.kind === 'theory' ? 'theory' : 'rank');
+  }, [toasts]);
+  // Chapter title cards: shown once per chapter per universe, when it opens.
+  const loadedSeed = useCampaign((s) => s.seed);
+  const [card, setCard] = useState<number | null>(null);
+  useEffect(() => {
+    if (!loadedSeed || st.complete) return;
+    const key = `genesis-chapter-seen:${loadedSeed}`;
+    const seen = Number(localStorage.getItem(key) ?? 0);
+    if (st.chapter > seen) {
+      localStorage.setItem(key, String(st.chapter));
+      const show = setTimeout(() => setCard(st.chapter), st.chapter === 1 ? 1200 : 2500);
+      const hide = setTimeout(() => setCard(null), (st.chapter === 1 ? 1200 : 2500) + 5200);
+      return () => {
+        clearTimeout(show);
+        clearTimeout(hide);
+      };
+    }
+  }, [st.chapter, loadedSeed]);
   return (
     <>
+      {card != null && (
+        <div className="chapter-card" data-testid="chapter-card">
+          <div className="cc-kicker">Chapter {card}</div>
+          <div className="cc-title">{CHAPTERS[card]}</div>
+          <div className="cc-line">{CHAPTER_LINES[card]}</div>
+        </div>
+      )}
       <button className="mission-pill" data-testid="mission-pill" onClick={() => set({ open: true })} title="Open the mission log">
         {cur ? (
           <>

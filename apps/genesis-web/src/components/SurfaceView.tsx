@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatNumber, quantity, type Quantity } from '@genesis/core';
-import { createLandingSite, moleFractions, volatilePhase, VOLATILES, type LandingSite, type SampleSite } from '@genesis/adventure';
+import { createLandingSite, moleFractions, siteEnvironment, volatilePhase, VOLATILES, type LandingSite, type SampleSite, type SiteEnvironment } from '@genesis/adventure';
+import { audio } from '../audio/AudioEngine.ts';
+import { useSettings } from '../state/settings.ts';
 import { eventId } from '@genesis/campaign';
 import { track, planetFacts } from '../state/campaign.ts';
 import { element } from '@genesis/chemistry';
@@ -36,6 +38,40 @@ export function SurfaceView() {
   const [panel, setPanel] = useState<'site' | 'notebook'>('site');
   const [ready, setReady] = useState(false);
   const [mast, setMast] = useState(false);
+  const [landed, setLanded] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [clock, setClock] = useState({ time: 0.5, weather: 'clear' });
+  const graphics = useSettings((s) => s.graphics);
+  const env = useMemo(() => (site ? siteEnvironment(site) : null), [site]);
+  const landedOnce = useRef(false);
+  useEffect(() => {
+    landedOnce.current = false;
+    setLanded(false);
+  }, [site]);
+  useEffect(() => {
+    if (!env) return;
+    audio.setScene('surface', {
+      atmosphere: env.atmosphere, wind: env.wind, temperature: site!.planet.tSurface, rain: env.weather === 'rain' || env.weather === 'storm',
+      storms: env.weather === 'storm', lava: site!.liquid === 'lava' || env.glowing, water: site!.liquid === 'water',
+    });
+  }, [env]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        setPanelOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    const timer = setInterval(() => {
+      const r = renderer.current;
+      if (r) setClock({ time: r.timeOfDay, weather: r.env.weather });
+    }, 1000);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      clearInterval(timer);
+    };
+  }, []);
   const renderer = useRef<SurfaceRenderer | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const preferWebGPU = useGenesis((s) => s.quality.preferWebGPU);
@@ -72,7 +108,9 @@ export function SurfaceView() {
     });
     void track({ type: 'sample-collected', id: eventId.sample(s.id), system: system.star.name, planet: site.planet.name, sampleKind: s.kind, contents: Object.entries(s.composition).filter(([, f]) => f > 0).map(([k]) => k) });
     renderer.current?.remove(s.id);
+    audio.cue('collect');
     setScanned(s);
+    setPanelOpen(true);
     await refresh();
   };
 
@@ -89,10 +127,21 @@ export function SurfaceView() {
       renderer.current = r;
       (window as unknown as { genesisSurface?: SurfaceRenderer }).genesisSurface = r;
       r.onNearest = setNearest;
-      r.onScan = () => setScanned(r.nearest);
+      r.onScan = () => {
+        if (!r.nearest) return;
+        audio.cue('scan');
+        setScanned(r.nearest);
+        setPanelOpen(true);
+      };
+      r.onLanded = () => {
+        landedOnce.current = true;
+        setLanded(true);
+      };
+      if (landedOnce.current) r.skipIntro();
       r.onMode = (m) => setMast(m === 'mast');
       r.onInteract = () => void collect(r.nearest);
       engine.runRenderLoop(() => r.scene.render());
+      if (!landedOnce.current) audio.cue('whoosh');
       const onResize = () => engine.resize();
       window.addEventListener('resize', onResize);
       setReady(true);
@@ -107,7 +156,7 @@ export function SurfaceView() {
       cleanup();
       renderer.current = null;
     };
-  }, [site]);
+  }, [site, graphics]);
 
   if (!site || !system) return <div className="loading-system">No landing site.</div>;
   const q = site.quantities();
@@ -123,25 +172,34 @@ export function SurfaceView() {
           {site.planet.name} <span className="seed">surface</span>
         </div>
         <div className="spacer" />
+        <button className={`ghost ${panelOpen ? 'active' : ''}`} data-testid="readings-toggle" onClick={() => setPanelOpen(!panelOpen)}>
+          Readings <kbd>Tab</kbd>
+        </button>
         <button className="ghost" onClick={() => set({ screen: 'lab', labReturn: 'surface' })}>
           Chemistry lab
         </button>
       </header>
       {mast && <div className="crosshair" />}
-      <div className="hud-hint">
-        {nearest ? (
-          <span data-testid="sample-prompt">
-            {nearest.kind} sample in reach. <kbd>E</kbd> collect · <kbd>Q</kbd> scan
-          </span>
-        ) : (
-          <span>
-            <kbd>W</kbd>
-            <kbd>S</kbd> drive · <kbd>A</kbd>
-            <kbd>D</kbd> steer · <kbd>Shift</kbd> boost · <kbd>Space</kbd> hop · drag to orbit · <kbd>V</kbd> {mast ? 'chase' : 'mast'} camera
-          </span>
-        )}
-      </div>
-      <aside className="side open surface-panel">
+      {!landed && ready && env && <LandingCard site={site} env={env} />}
+      {landed && (
+        <>
+          <div className="hud-hint">
+            {nearest ? (
+              <span data-testid="sample-prompt">
+                {nearest.kind} sample in reach. <kbd>E</kbd> collect · <kbd>Q</kbd> scan
+              </span>
+            ) : (
+              <span>
+                <kbd>W</kbd>
+                <kbd>S</kbd> drive · <kbd>A</kbd>
+                <kbd>D</kbd> steer · <kbd>Shift</kbd> boost · <kbd>Space</kbd> hop · drag to look · <kbd>V</kbd> {mast ? 'chase' : 'mast'} camera · <kbd>Tab</kbd> readings
+              </span>
+            )}
+          </div>
+          {env && <StatusHud env={env} time={clock.time} />}
+        </>
+      )}
+      <aside className={`side surface-panel ${panelOpen ? 'open' : 'closed'}`} aria-hidden={!panelOpen}>
         <div className="tabs">
           <button className={`tab ${panel === 'site' ? 'active' : ''}`} onClick={() => setPanel('site')}>
             Scanner
@@ -152,7 +210,7 @@ export function SurfaceView() {
         </div>
         <div className="side-body">
           {panel === 'site' ? (
-            <SitePanel site={site} q={q} scanned={scanned} nearest={nearest} onCollect={() => void collect(nearest)} onScan={() => setScanned(nearest)} />
+            <SitePanel site={site} env={env} q={q} scanned={scanned} nearest={nearest} onCollect={() => void collect(nearest)} onScan={() => { setScanned(nearest); audio.cue('scan'); }} />
           ) : (
             <Notebook notes={notes} />
           )}
@@ -162,13 +220,23 @@ export function SurfaceView() {
   );
 }
 
-function SitePanel({ site, q, scanned, nearest, onCollect, onScan }: { site: LandingSite; q: Record<string, Quantity>; scanned: SampleSite | null; nearest: SampleSite | null; onCollect(): void; onScan(): void }) {
+function SitePanel({ site, env, q, scanned, nearest, onCollect, onScan }: { site: LandingSite; env: SiteEnvironment | null; q: Record<string, Quantity>; scanned: SampleSite | null; nearest: SampleSite | null; onCollect(): void; onScan(): void }) {
   return (
     <div data-testid="scanner">
       <h3>Site readings</h3>
       {Object.entries(SITE_LABELS).map(([k, label]) => (
         <QuantityRow key={k} label={label} q={q[k]} />
       ))}
+      {env && (
+        <>
+          <h3>Weather and sky</h3>
+          <QuantityRow label="Length of a day" q={env.quantities().dayLength} />
+          <QuantityRow label="Wind" q={env.quantities().wind} />
+          <p className="muted small">
+            {WEATHER_TEXT[env.weather]} {env.atmosphere ? '' : 'Without air the sky stays black in daylight and sound cannot travel; you only hear the rover through its own frame.'}
+          </p>
+        </>
+      )}
       <h3>What is solid, liquid or gas here</h3>
       <div className="volatiles">
         {site.volatiles().map((v) => (
@@ -236,6 +304,54 @@ function Notebook({ notes }: { notes: Discovery[] }) {
           ))}
         </div>
       ))}
+    </div>
+  );
+}
+
+const WEATHER_TEXT: Record<string, string> = {
+  clear: 'Clear skies.',
+  dust: 'A dust storm: dry ground and wind lift fine grains.',
+  rain: 'Rain: water is liquid at this temperature, so it falls as rain.',
+  storm: 'A thunderstorm: warm, wet air and strong wind.',
+  snow: 'Snow: below freezing, water falls as ice crystals.',
+  ash: 'Ash and embers from the molten surface.',
+  haze: 'Heat haze over a scorching surface.',
+};
+
+const WEATHER_ICON: Record<string, string> = { clear: '☀', dust: '≋', rain: '☂', storm: '⚡', snow: '❄', ash: '♨', haze: '〰' };
+
+function formatClock(t: number) {
+  const m = Math.floor(t * 24 * 60);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** Minimal exploration HUD: local time and weather. Measurements live in the Readings panel. */
+function StatusHud({ env, time }: { env: SiteEnvironment; time: number }) {
+  return (
+    <div className="status-hud" data-testid="status-hud">
+      <span className="sh-icon">{WEATHER_ICON[env.weather]}</span>
+      <span>{env.weather === 'clear' ? (env.atmosphere ? 'Clear' : 'No atmosphere') : env.weather[0].toUpperCase() + env.weather.slice(1)}</span>
+      <span className="sh-sep" />
+      <span className="mono">{env.dayLengthHours == null ? 'Eternal day' : `Local ${formatClock(time)}`}</span>
+    </div>
+  );
+}
+
+/** Title card shown during the landing sequence. */
+function LandingCard({ site, env }: { site: LandingSite; env: SiteEnvironment }) {
+  const g = site.gravity / 9.80665;
+  return (
+    <div className="landing-card" data-testid="landing-card">
+      <div className="letterbox top" />
+      <div className="letterbox bottom" />
+      <div className="lc-body">
+        <div className="lc-kicker">Landing</div>
+        <div className="lc-title">{site.planet.name}</div>
+        <div className="lc-facts">
+          {Math.round(site.planet.tSurface)} K · {g.toFixed(2)} g · {env.atmosphere ? WEATHER_TEXT[env.weather].split(':')[0].replace('.', '') : 'airless'}
+        </div>
+        <div className="lc-skip">Press any key to skip</div>
+      </div>
     </div>
   );
 }

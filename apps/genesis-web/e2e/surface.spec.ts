@@ -42,6 +42,11 @@ test('land, drive the rover to a sample, collect it and hop', async ({ page }) =
   expect(landed).toBe(true);
   await expect(page.getByTestId('surface')).toBeVisible();
   await page.waitForFunction(() => !!(window as unknown as { genesisSurface?: unknown }).genesisSurface, null, { timeout: 30_000 });
+  // The cinematic landing plays first; check it, then skip it.
+  await expect(page.getByTestId('landing-card')).toBeVisible();
+  await page.screenshot({ path: 'test-results/06-landing.png' });
+  await page.evaluate(() => (window as unknown as { genesisSurface: { skipIntro(): void } }).genesisSurface.skipIntro());
+  await expect(page.getByTestId('status-hud')).toBeVisible();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/07-surface.png' });
 

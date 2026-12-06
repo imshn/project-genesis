@@ -68,4 +68,15 @@ test('the find-life campaign tracks visits, surveys and landings', async ({ page
   await expect(page.getByTestId('theories')).toContainText('The habitable zone');
   await page.getByTestId('mission-close').click();
   await expect(page.getByTestId('mission-log')).toBeHidden();
+
+  // Settings: graphics presets persist and rebuild the surface scene.
+  await page.getByTestId('settings-open').click();
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await page.getByTestId('graphics-low').click();
+  await expect(page.getByTestId('graphics-low')).toHaveClass(/active/);
+  await page.getByTestId('settings-tab-audio').click();
+  await page.screenshot({ path: 'test-results/12-settings.png' });
+  await page.getByTestId('settings-close').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('project-genesis-settings-v1') ?? '{}').graphics)).toBe('low');
+  await page.waitForFunction(() => (window as unknown as { genesisSurface?: { profile: { shadowMap: number } } }).genesisSurface?.profile.shadowMap === 0, null, { timeout: 30_000 });
 });

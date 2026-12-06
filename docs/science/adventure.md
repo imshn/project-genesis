@@ -50,3 +50,23 @@ steer like a tank, Shift boosts, Space fires the hop thrusters. Drag with the mo
 to zoom, C recentres it and V switches to the rover's mast camera. Q scans the sample nearest the rover's arm, E
 collects it. The rover's body tilts to the slope under its wheels and each wheel spins with the distance its side travels.
 The collider is a 1.9 m capsule moved by Rapier's kinematic character controller.
+
+## Environment, weather and sound
+
+`siteEnvironment(site)` (packages/adventure/src/environment.ts) decides how a site looks and sounds from the planet
+model. Physical limits come first: no wind, weather, clouds or outside sound without an atmosphere (the sky is black in
+daylight); rain and thunderstorms only where water can be liquid (273.15-373.15 K with surface water); snow only below
+freezing; ash and heat haze only on lava or very hot worlds; a fixed star on tidally locked worlds. Within those limits,
+wind strength, cloud cover, the rotation period (8-60 h, log-uniform) and which weather is happening are drawn from the
+site's seed and labelled FICTIONAL in the Readings panel. The star crosses the sky over the rotation period (a 24 h day
+lasts 12 real minutes); low sun light is reddened through an atmosphere; headlights switch on at night.
+
+Wheel dust and weather particles fall under the planet's own gravity. On airless worlds dust flies on ballistic arcs
+and outside sounds are muted, because there is no air to carry them.
+
+All audio is synthesised in the browser with the Web Audio API (no recorded assets): wind, rain, surf, lava rumble and
+thunder per planet, a cosmic drone in space, rover motor and tyre crunch, interface and discovery cues, and a
+generative score whose mode follows the scene (for example darker modes on frozen or volcanic worlds).
+
+Graphics presets (Low, Medium, High, Ultra) scale shadow-map size and filtering, ambient occlusion, bloom, terrain
+resolution, rock count, particle budgets, sky stars and render resolution.
