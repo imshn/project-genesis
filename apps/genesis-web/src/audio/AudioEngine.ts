@@ -26,7 +26,7 @@ export interface PlanetSound {
   water: boolean;
 }
 
-export type Cue = 'click' | 'hover' | 'open' | 'close' | 'discovery' | 'objective' | 'theory' | 'rank' | 'scan' | 'collect' | 'hop' | 'land' | 'whoosh' | 'error' | 'step' | 'door';
+export type Cue = 'click' | 'hover' | 'open' | 'close' | 'discovery' | 'objective' | 'theory' | 'rank' | 'scan' | 'collect' | 'hop' | 'land' | 'whoosh' | 'error' | 'step' | 'door' | 'bang';
 
 type Voice = { stop(t?: number): void };
 
@@ -534,6 +534,18 @@ class Engine {
         break;
       case 'step':
         this.burst(t, 0.09, 0.05, 1400, 300, 'pink');
+        break;
+      case 'bang':
+        // a deep swelling roar rather than an explosion: the whole of space heating at once
+        // crack, boom you can hear on laptop speakers, sub-bass, then a long rolling rumble
+        this.burst(t, 0.5, 0.55, 9000, 900);
+        this.blip(160, t, 2.8, 0.55, 'sine', 38);
+        this.blip(110, t + 0.02, 3.5, 0.4, 'triangle', 30);
+        this.blip(55, t, 5, 0.45, 'sine', 22);
+        this.burst(t + 0.05, 7, 0.38, 1800, 70, 'pink');
+        this.burst(t + 1.2, 6, 0.2, 500, 60, 'pink');
+        this.pad(midi(36), t + 0.4, 9, 0.12);
+        this.pad(midi(43), t + 1.5, 8, 0.08);
         break;
       case 'door':
         this.burst(t, 0.6, 0.08, 600, 2400);

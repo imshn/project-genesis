@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tip } from '../state/tips.ts';
 import { LoadingScreen } from './LoadingScreen.tsx';
 import { withLife, deepFor, deepTimeWorld, useWorlds } from '../state/worlds.ts';
-import { faunaFor, floraFor, type CreatureSpec, type FloraSpec } from '@genesis/biology';
+import { faunaFor, floraFor, seaLifeFor, peopleFor, mindStage, type MindStageId, type CreatureSpec, type FloraSpec } from '@genesis/biology';
 import { formatMass } from './DeepTimePanel.tsx';
 import { formatNumber, quantity, type Quantity } from '@genesis/core';
 import { createLandingSite, moleFractions, siteEnvironment, volatilePhase, VOLATILES, type LandingSite, type SampleSite, type SiteEnvironment } from '@genesis/adventure';
@@ -48,7 +48,8 @@ export function SurfaceView() {
     const deep = deepFor(site.planet.name);
     if (!deep) return null;
     const w = deepTimeWorld(site.planet, seed);
-    return { flora: floraFor(deep, w), fauna: faunaFor(deep, w) };
+    // Land animals, sea animals, and (once minds arise) apes and people with their settlement.
+    return { flora: floraFor(deep, w), fauna: [...faunaFor(deep, w), ...seaLifeFor(deep, w), ...peopleFor(deep, w).species] };
   }, [site, seed]);
   const [creatureNear, setCreatureNear] = useState<{ spec: CreatureSpec; distance: number } | null>(null);
   const [creature, setCreature] = useState<CreatureSpec | null>(null);
@@ -140,14 +141,14 @@ export function SurfaceView() {
     setPanel('site');
     setPanelOpen(true);
     const first = useWorlds.getState().markScanned(site.planet.name, spec.id);
-    const role = spec.plan === 'flyer' ? 'flyer' : spec.diet;
+    const role = roleOf(spec);
     flash(first ? `New species: ${spec.name}` : spec.name, first ? `${role} · added to your field guide` : `${role} · already in your field guide`, first ? 'new' : 'known');
     if (!first) return;
     audio.cue('discovery');
     void track({ type: 'creature-scanned', id: eventId.creature(system.star.name, site.planet.name, spec.id), system: system.star.name, planet: site.planet.name, species: spec.name, mass: spec.mass });
     await discoveries.add({
       id: `creature:${site.id}:${spec.id}`, kind: 'organism', universeSeed: seed, system: system.star.name, planet: site.planet.name,
-      title: `${spec.name} (${spec.plan === 'flyer' ? 'flyer' : spec.diet})`, foundAt: new Date().toISOString(),
+      title: `${spec.name} (${roleOf(spec)})`, foundAt: new Date().toISOString(),
       readings: [
         { label: 'Body mass', value: spec.mass, unit: 'kg', kind: 'fictional' },
         { label: 'Body length', value: spec.length, unit: 'm', kind: 'approximation' },
@@ -504,6 +505,9 @@ function LifeHere({ biota, creature, gravity }: { biota: { flora: FloraSpec; fau
           <QuantityRow label="Body length" q={quantity(creature.length, 'm', 'approximation', 'biology.deeptime', { note: 'From mass, at the density of water.' })} />
           <QuantityRow label="Leg thickness vs an Earth animal" q={quantity(creature.legFactor, '×', 'approximation', 'biology.deeptime', { note: 'Bone section ∝ √g at the same mass and stress.' })} />
           <p className="muted small">
+            {creature.plan === 'biped' ? `A thinking species. Furthest step reached: ${mindStage((creature.mind ?? 'upright') as MindStageId).title.toLowerCase()}. Height and weight copy Earth's own people, the only example we have.` : ''}
+            {creature.plan === 'ape' ? 'Big-brained, social and curious: the kind of animal minds grow from. ' : ''}
+            {creature.plan === 'swimmer' ? 'A sea animal: water carries its weight, so gravity does not limit its size. ' : ''}
             {creature.plan === 'flyer' ? 'A flyer' : creature.diet === 'hunter' ? 'A hunter' : 'A grazer'}, {formatMass(creature.mass)}. Under {formatNumber(gravity / 9.81, 2)} g its
             legs are {creature.legFactor > 1.05 ? 'thicker' : creature.legFactor < 0.95 ? 'slimmer' : 'about as thick'} than an Earth animal of the same weight would need.
           </p>
@@ -517,4 +521,8 @@ function LifeHere({ biota, creature, gravity }: { biota: { flora: FloraSpec; fau
       </p>
     </div>
   );
+}
+
+function roleOf(spec: CreatureSpec): string {
+  return spec.plan === 'flyer' ? 'flyer' : spec.plan === 'swimmer' ? 'sea animal' : spec.plan === 'ape' ? 'ape' : spec.plan === 'biped' ? 'thinking species' : spec.diet;
 }

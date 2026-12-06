@@ -135,7 +135,7 @@ export interface VegetationOptions {
   /** 1 = High preset. */
   detail: number;
   drawDistance: number;
-  avoid: readonly { x: number; z: number }[];
+  avoid: readonly { x: number; z: number; r?: number }[];
   addTrunk(x: number, y: number, z: number, radius: number, height: number): void;
   addShadow(m: Mesh): void;
 }
@@ -180,7 +180,7 @@ export class Vegetation {
     if (s.liquidLevel != null && y < s.liquidLevel + 0.3) return false;
     const slope = Math.abs(s.height(x + 2, z) - y) + Math.abs(s.height(x, z + 2) - y);
     if (slope > maxSlope) return false;
-    return !this.o.avoid.some((a) => Math.hypot(a.x - x, a.z - z) < 3);
+    return !this.o.avoid.some((a) => Math.hypot(a.x - x, a.z - z) < (a.r ?? 3));
   }
 
   private forest(forms: Form[], bark: PBRMaterial, leaf: PBRMaterial, leafBase: Color3, rnd: () => number) {

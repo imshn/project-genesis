@@ -6,6 +6,7 @@ import { UNIVERSE_PRESETS, defaultUniverseConfig } from '@genesis/universe';
 import { randomSeed, useGenesis } from '../state/store.ts';
 import { simulation } from '../sim/client.ts';
 import { KindBadge } from './QuantityRow.tsx';
+import { useSettings } from '../state/settings.ts';
 
 interface SliderDef {
   key: keyof CosmologyParameters;
@@ -70,6 +71,9 @@ export function CreateUniverse() {
         <p className="tagline">Set the initial conditions. Every number below comes from the model you choose.</p>
         <button className="ghost small lab-link" data-testid="open-lab-create" onClick={() => set({ screen: 'lab', labReturn: 'create' })}>
           Open the chemistry lab
+        </button>
+        <button className="ghost small" data-testid="watch-bigbang" onClick={() => set({ screen: 'bigbang' })}>
+          Watch the Big Bang
         </button>
       </header>
 
@@ -172,7 +176,11 @@ export function CreateUniverse() {
           <p className="model-note">
             <KindBadge kind="established" /> Friedmann equations, evaluated live as you move the sliders.
           </p>
-          <button data-testid="create-universe" className="primary big" disabled={!derived.ok || !!progress} onClick={() => simulation.create(draft)}>
+          <button data-testid="create-universe" className="primary big" disabled={!derived.ok || !!progress} onClick={() => {
+            simulation.create(draft);
+            // Watch the Big Bang while gravity builds the universe (skipped under automated tests).
+            if (useSettings.getState().bigBangIntro && !navigator.webdriver) set({ screen: 'bigbang', config: null });
+          }}>
             {progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : 'Create universe'}
           </button>
           {progress && <ProgressBar fraction={progress.fraction} />}

@@ -52,6 +52,8 @@ export interface Settings {
   tutorials: boolean;
   /** The generated rover model, or the procedural one with articulated wheels. */
   roverModel: 'higgsfield' | 'procedural';
+  /** Play the Big Bang when a new universe is created. */
+  bigBangIntro: boolean;
 }
 
 const KEY = 'project-genesis-settings-v1';
@@ -59,7 +61,7 @@ const KEY = 'project-genesis-settings-v1';
 export function defaultSettings(): Settings {
   // Pick a sensible start: Medium on small/low-DPR screens, High otherwise.
   const strong = typeof window !== 'undefined' && (navigator.hardwareConcurrency ?? 4) >= 8;
-  return { graphics: strong ? 'high' : 'medium', master: 0.8, music: 0.5, effects: 0.8, ambience: 0.7, muted: false, mouseSensitivity: 1, invertY: false, tutorials: true, roverModel: 'higgsfield' };
+  return { graphics: strong ? 'high' : 'medium', master: 0.8, music: 0.5, effects: 0.8, ambience: 0.7, muted: false, mouseSensitivity: 1, invertY: false, tutorials: true, roverModel: 'higgsfield', bigBangIntro: true };
 }
 
 function load(): Settings {
