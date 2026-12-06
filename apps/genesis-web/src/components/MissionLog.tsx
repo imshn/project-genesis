@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { tip } from '../state/tips.ts';
 import { audio } from '../audio/AudioEngine.ts';
 import { useCampaign, loadCampaign, resetCampaign } from '../state/campaign.ts';
 import { useGenesis } from '../state/store.ts';
 import { KindBadge } from './QuantityRow.tsx';
+import { MEDIA, useMedia } from '../media.ts';
 
 const CHAPTER_LINES: Record<number, string> = {
   1: 'Somewhere among these stars there may be a world where life can begin. Find a star and look at its planets.',
@@ -59,10 +61,16 @@ export function MissionTracker() {
       };
     }
   }, [st.chapter, loadedSeed]);
+  useEffect(() => {
+    if (st.chapter >= 2) tip('log');
+    if (st.chapter >= 6) tip('second');
+  }, [st.chapter]);
+  const chapterArt = useMedia(card != null ? MEDIA.chapter(card) : null);
   return (
     <>
       {card != null && (
-        <div className="chapter-card" data-testid="chapter-card">
+        <div className={`chapter-card ${chapterArt ? 'with-art' : ''}`} data-testid="chapter-card">
+          {chapterArt && <img className="cc-art" src={chapterArt} alt="" title="Illustration (generated artwork, not a simulation view)" />}
           <div className="cc-kicker">Chapter {card}</div>
           <div className="cc-title">{CHAPTERS[card]}</div>
           <div className="cc-line">{CHAPTER_LINES[card]}</div>
@@ -173,6 +181,7 @@ function MissionLog({ onClose }: { onClose(): void }) {
               <p className="muted">Each theory unlocks when you observe the effect it explains.</p>
               {st.theories.map(({ theory, unlocked }) => (
                 <div key={theory.id} className={`theory ${unlocked ? '' : 'locked'}`} data-testid={`theory-${theory.id}`}>
+                  {unlocked && <TheoryArt id={theory.id} />}
                   <strong>{unlocked ? theory.title : `Locked: ${theory.title}`}</strong>
                   {unlocked ? (
                     <>
@@ -216,4 +225,10 @@ function MissionLog({ onClose }: { onClose(): void }) {
       </div>
     </div>
   );
+}
+
+/** Illustration for an unlocked theory, when the generated artwork ships with the build. */
+function TheoryArt({ id }: { id: string }) {
+  const url = useMedia(MEDIA.theory(id));
+  return url ? <img className="theory-art" src={url} alt="" title="Illustration (generated artwork)" data-testid={`theory-art-${id}`} /> : null;
 }

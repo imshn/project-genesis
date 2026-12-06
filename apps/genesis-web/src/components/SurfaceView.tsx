@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tip } from '../state/tips.ts';
+import { LoadingScreen } from './LoadingScreen.tsx';
 import { withLife } from '../state/worlds.ts';
 import { formatNumber, quantity, type Quantity } from '@genesis/core';
 import { createLandingSite, moleFractions, siteEnvironment, volatilePhase, VOLATILES, type LandingSite, type SampleSite, type SiteEnvironment } from '@genesis/adventure';
@@ -151,6 +153,10 @@ export function SurfaceView() {
       const onResize = () => engine.resize();
       window.addEventListener('resize', onResize);
       setReady(true);
+      tip('drive');
+      tip('mast');
+      tip('sample');
+      tip('weather');
       cleanup = () => {
         window.removeEventListener('resize', onResize);
         r.dispose();
@@ -169,7 +175,7 @@ export function SurfaceView() {
   return (
     <div className="cosmic surface" data-testid="surface">
       <canvas ref={canvas} className="viewport" data-testid="surface-canvas" />
-      {!ready && <div className="loading-system">Descending to {site.planet.name}…</div>}
+      {!ready && <LoadingScreen text={`Descending to ${site.planet.name}…`} seed={site.planet.name} />}
       <header className="topbar">
         <button className="ghost" data-testid="leave-surface" onClick={() => set({ screen: 'system', landing: null })}>
           ← Back to orbit

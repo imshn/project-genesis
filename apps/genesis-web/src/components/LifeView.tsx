@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tip } from '../state/tips.ts';
+import { LoadingScreen } from './LoadingScreen.tsx';
 import { quantity, formatNumber } from '@genesis/core';
 import { prebioticHypotheses, lifePossible } from '@genesis/biology';
 import { useGenesis } from '../state/store.ts';
@@ -83,7 +85,13 @@ export function LifeView() {
     b.totalSpecies = Math.max(b.totalSpecies, snap.totalSpecies);
     b.predators ||= living.some((s) => s.predation > 0.5 && s.count >= 3);
     // Once a biosphere has lasted 200 steps with life still present, plants colour the planet's land.
-    if (alive && b.ticks >= 200) useWorlds.getState().markLiving(planet.name);
+    if (alive && b.ticks >= 200) {
+      useWorlds.getState().markLiving(planet.name);
+      tip('plants');
+    }
+    if (alive) tip('life');
+    if (b.totalSpecies >= 2) tip('evolution');
+    if (b.predators) tip('predators');
     const step = Math.floor(b.ticks / 100);
     if (step === b.reported) return;
     b.reported = step;
@@ -159,7 +167,7 @@ export function LifeView() {
             </div>
           </div>
         ) : !snap ? (
-          <div className="loading-system">Starting the ecosystem…</div>
+          <LoadingScreen text="Starting the ecosystem…" seed={planet.name} />
         ) : (
           <>
             {snap.organisms.length === 0 && (

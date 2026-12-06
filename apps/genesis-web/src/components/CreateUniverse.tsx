@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { MEDIA, useMedia } from '../media.ts';
 import { GYR, ValidationError, formatNumber } from '@genesis/core';
 import { FriedmannModel, validateParameters, type CosmologyParameters } from '@genesis/cosmology';
 import { UNIVERSE_PRESETS, defaultUniverseConfig } from '@genesis/universe';
@@ -58,7 +59,7 @@ export function CreateUniverse() {
 
   const update = (patch: Partial<CosmologyParameters>) => set({ draftConfig: { ...draft, cosmology: { ...p, ...patch } } });
 
-  const art = useKeyArt();
+  const art = useMedia(MEDIA.keyArt);
   return (
     <div className={`create ${art ? 'with-art' : ''}`} style={art ? { ['--key-art' as string]: `url(${art})` } : undefined}>
       <header className="create-head">
@@ -207,14 +208,3 @@ export function ProgressBar({ fraction }: { fraction: number }) {
   );
 }
 
-/** Title artwork (generated once with Higgsfield), shown only when the file ships with the build. */
-function useKeyArt(): string | null {
-  const [art, setArt] = useState<string | null>(null);
-  useEffect(() => {
-    const file = 'art/key-art.webp';
-    fetch(file, { method: 'HEAD' })
-      .then((r) => r.ok && (r.headers.get('content-type') ?? '').startsWith('image') && setArt(new URL(file, document.baseURI).href))
-      .catch(() => {});
-  }, []);
-  return art;
-}

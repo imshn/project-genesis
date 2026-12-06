@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tip } from '../state/tips.ts';
+import { LoadingScreen } from './LoadingScreen.tsx';
 import { quantity } from '@genesis/core';
 import { planetQuantities, type Planet, type PlanetarySystem } from '@genesis/planetary';
 import { PlanetSurface } from '@genesis/procedural';
@@ -38,11 +40,17 @@ const PLANET_LABELS: Record<string, string> = {
 export function SystemView() {
   const system = useGenesis((s) => s.system);
   useEffect(() => {
+    if (system) {
+      tip('planet');
+      tip('water');
+    }
+  }, [system]);
+  useEffect(() => {
     if (system) void track({ type: 'system-visited', id: eventId.system(system.star.name), system: system.star.name });
   }, [system]);
   return (
     <div className="cosmic">
-      {system ? <SystemCanvas system={system} /> : <div className="loading-system">Forming planets…</div>}
+      {system ? <SystemCanvas system={system} /> : <LoadingScreen text="Forming planets…" seed={String(Date.now() >> 16)} />}
       <header className="topbar">
         <button className="ghost" data-testid="back-to-galaxy" onClick={() => simulation.leaveSystem()}>
           ← Back to the cosmic web
@@ -146,6 +154,10 @@ function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
   const [terraform, setTerraform] = useState(false);
   const terraformed = !!planFor(planet.name);
   const unlocked = canTerraform(base) && planetConditionsMet(base, system) > 0;
+  useEffect(() => {
+    if (canLandOn(planet)) tip('land');
+    tip('hypotheses');
+  }, [planet]);
   useEffect(() => {
     void track({ type: 'planet-surveyed', id: eventId.survey(system.star.name, planet.name), system: system.star.name, planet: planet.name, facts: planetFacts(planet) });
   }, [planet, system]);

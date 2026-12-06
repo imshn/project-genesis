@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { tip } from '../state/tips.ts';
 import { createPortal } from 'react-dom';
 import { formatNumber } from '@genesis/core';
 import { NO_TERRAFORM, TERRAFORM_LIMITS, terraformPlanet, type Planet, type PlanetarySystem, type TerraformPlan } from '@genesis/planetary';
@@ -41,6 +42,11 @@ export function TerraformPanel({ base, system, onClose }: { base: Planet; system
   const setSaved = useWorlds((s) => s.setPlan);
   const upd = (k: keyof TerraformPlan, v: number | boolean) => setPlan((p) => ({ ...p, [k]: v }));
   const met = after.filter((h) => h.conditions.every((c) => c.met));
+  useEffect(() => tip('terraform'), []);
+  const runaway = result.warnings.some((w) => w.id === 'runaway-greenhouse' || w.id === 'boils');
+  useEffect(() => {
+    if (runaway) tip('runaway');
+  }, [runaway]);
 
   const apply = () => {
     setSaved(base.name, plan);

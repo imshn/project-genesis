@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { resetTips } from '../state/tips.ts';
 import { GRAPHICS, useSettings, type GraphicsPreset } from '../state/settings.ts';
 import { audio } from '../audio/AudioEngine.ts';
 
@@ -113,9 +114,12 @@ export function SettingsMenu() {
                 <input type="checkbox" checked={s.invertY} onChange={(e) => s.update({ invertY: e.target.checked })} />
               </label>
               <label className="set-row">
-                <span>Show control hints</span>
+                <span>Show tutorial hints</span>
                 <input type="checkbox" checked={s.tutorials} onChange={(e) => s.update({ tutorials: e.target.checked })} />
               </label>
+              <button className="ghost small" data-testid="replay-tips" onClick={resetTips}>
+                Replay tutorial hints
+              </button>
               <table className="keys">
                 <tbody>
                   {[

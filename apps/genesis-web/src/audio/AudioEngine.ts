@@ -1,9 +1,11 @@
 import { useSettings } from '../state/settings.ts';
+import { MEDIA, probeMedia } from '../media.ts';
 
 /**
- * Procedural audio. Every sound is synthesised at run time with the Web Audio API, so there are
- * no recorded or licensed assets: ambience, weather, rover, interface cues and adaptive music are
- * all built from oscillators, filtered noise and envelopes.
+ * Procedural audio. Ambience, weather, rover, interface cues and adaptive music are synthesised at
+ * run time with the Web Audio API from oscillators, filtered noise and envelopes. The one recorded
+ * piece is an optional main theme (generated once, public/audio/theme.mp3) that plays in the menus
+ * and in space when it ships with the build; without it the generative score plays everywhere.
  *
  * Physics drives the mix where it matters: on a world without an atmosphere there is no medium to
  * carry sound, so outside sounds are silent and only structure-borne rover sounds remain.
@@ -41,6 +43,9 @@ class Engine {
   private planet: PlanetSound | null = null;
   private roverNodes: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; crunch: GainNode; crunchFilter: BiquadFilterNode } | null = null;
   private weatherTimer = 0;
+  /** The generated main theme, when it ships with the build (undefined until probed). */
+  private themeUrl: string | null | undefined;
+  private theme: { el: HTMLAudioElement; gain: GainNode; pause: number } | null = null;
 
   /** Browsers only allow audio after a user gesture; call this from one. */
   unlock() {
@@ -64,6 +69,33 @@ class Engine {
     this.applyVolumes();
     useSettings.subscribe(() => this.applyVolumes());
     this.setScene(this.scene, this.planet ?? undefined);
+    void probeMedia(MEDIA.theme).then((url) => {
+      this.themeUrl = url;
+      if (url) this.startMusic(this.scene, this.planet ?? undefined);
+    });
+  }
+
+  /** Crossfades the recorded theme in or out; the generative score covers the rest. */
+  private setTheme(on: boolean) {
+    const ctx = this.ctx!;
+    if (on && !this.theme && this.themeUrl) {
+      const el = new Audio(this.themeUrl);
+      el.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      ctx.createMediaElementSource(el).connect(gain).connect(this.buses.music);
+      this.theme = { el, gain, pause: 0 };
+    }
+    if (!this.theme) return;
+    const t = ctx.currentTime;
+    this.theme.gain.gain.cancelScheduledValues(t);
+    this.theme.gain.gain.setTargetAtTime(on ? 1.4 : 0, t, on ? 1.2 : 0.8);
+    clearTimeout(this.theme.pause);
+    if (on) void this.theme.el.play().catch(() => {});
+    else {
+      const el = this.theme.el;
+      this.theme.pause = window.setTimeout(() => el.pause(), 4000);
+    }
   }
 
   get ready() {
@@ -324,6 +356,12 @@ class Engine {
     if (this.music) {
       clearInterval(this.music.timer);
       for (const v of this.music.voices) v.stop(4);
+    }
+    const recorded = !!this.themeUrl && (scene === 'menu' || scene === 'cosmic' || scene === 'system');
+    this.setTheme(recorded);
+    if (recorded) {
+      this.music = null;
+      return;
     }
     const ctx = this.ctx!;
     const modes: Record<string, number[]> = {

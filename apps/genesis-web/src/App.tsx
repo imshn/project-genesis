@@ -1,4 +1,5 @@
 import { useGenesis } from './state/store.ts';
+import { TipToast } from './components/TipToast.tsx';
 import { CreateUniverse } from './components/CreateUniverse.tsx';
 import { CosmicView } from './components/CosmicView.tsx';
 import { SystemView } from './components/SystemView.tsx';
@@ -30,6 +31,7 @@ export function App() {
       <div className={`screen-fade screen-${screen}`} key={screen} />
       <SettingsButton />
       <SettingsMenu />
+      <TipToast />
       {screen === 'create' ? <CreateUniverse /> : screen === 'system' ? <SystemView /> : screen === 'lab' ? <LabView /> : screen === 'surface' ? <SurfaceView /> : screen === 'life' ? <LifeView /> : <CosmicView />}
       {screen !== 'create' && <MissionTracker />}
       {error && screen !== 'create' && (
