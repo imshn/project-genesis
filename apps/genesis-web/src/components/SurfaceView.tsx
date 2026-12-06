@@ -57,6 +57,7 @@ export function SurfaceView() {
   const [scanned, setScanned] = useState<SampleSite | null>(null);
   const [panel, setPanel] = useState<'site' | 'notebook'>('site');
   const [ready, setReady] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [mast, setMast] = useState(false);
   const [landed, setLanded] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -99,7 +100,6 @@ export function SurfaceView() {
   }, []);
   const renderer = useRef<SurfaceRenderer | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const preferWebGPU = useGenesis((s) => s.quality.preferWebGPU);
 
   const refresh = () => discoveries.list(seed).then(setNotes);
 
@@ -166,11 +166,23 @@ export function SurfaceView() {
     let disposed = false;
     let cleanup = () => {};
     void (async () => {
-      const [{ engine }, mod] = await Promise.all([createRenderEngine(canvas.current!, preferWebGPU), import('../render/SurfaceRenderer.ts')]);
-      await mod.initPhysics();
-      if (disposed) return engine.dispose();
-      const existing = await discoveries.list(seed);
-      const r = new mod.SurfaceRenderer(engine, site, new Set(existing.map((d) => d.id)), biota ?? undefined);
+      // The surface always uses WebGL 2: its dynamic textures, thin instances and physics are
+      // tested there, and a WebGPU failure here leaves a black screen instead of an error.
+      let engine: Awaited<ReturnType<typeof createRenderEngine>>['engine'] | null = null;
+      let r: SurfaceRenderer;
+      try {
+        const [made, mod] = await Promise.all([createRenderEngine(canvas.current!, false), import('../render/SurfaceRenderer.ts')]);
+        engine = made.engine;
+        await mod.initPhysics();
+        if (disposed) return engine.dispose();
+        const existing = await discoveries.list(seed);
+        r = new mod.SurfaceRenderer(engine, site, new Set(existing.map((d) => d.id)), biota ?? undefined);
+      } catch (e) {
+        console.error('[genesis] surface failed to start', e);
+        engine?.dispose();
+        if (!disposed) setFailure(e instanceof Error ? e.message : String(e));
+        return;
+      }
       if (r.life && r.life.count > 0) tip('animals');
       renderer.current = r;
       (window as unknown as { genesisSurface?: SurfaceRenderer }).genesisSurface = r;
@@ -190,9 +202,22 @@ export function SurfaceView() {
       if (landedOnce.current) r.skipIntro();
       r.onMode = (m) => setMast(m === 'mast');
       r.onInteract = () => void collect(r.nearest);
-      engine.runRenderLoop(() => r.scene.render());
+      let renderErrors = 0;
+      engine.runRenderLoop(() => {
+        try {
+          r.scene.render();
+          renderErrors = 0;
+        } catch (e) {
+          // One bad frame is tolerated; a failing loop stops and says why instead of going black.
+          if (++renderErrors < 30) return;
+          console.error('[genesis] surface render failed', e);
+          engine!.stopRenderLoop();
+          setFailure(e instanceof Error ? e.message : String(e));
+        }
+      });
       if (!landedOnce.current) audio.cue('whoosh');
-      const onResize = () => engine.resize();
+      const eng = engine;
+      const onResize = () => eng.resize();
       window.addEventListener('resize', onResize);
       setReady(true);
       tip('drive');
@@ -202,7 +227,7 @@ export function SurfaceView() {
       cleanup = () => {
         window.removeEventListener('resize', onResize);
         r.dispose();
-        engine.dispose();
+        eng.dispose();
       };
     })();
     return () => {
@@ -217,7 +242,14 @@ export function SurfaceView() {
   return (
     <div className="cosmic surface" data-testid="surface">
       <canvas ref={canvas} className="viewport" data-testid="surface-canvas" />
-      {!ready && <LoadingScreen text={`Descending to ${site.planet.name}…`} seed={site.planet.name} />}
+      {failure && (
+        <div className="surface-failure" data-testid="surface-failure">
+          <p>The surface could not be drawn on this device.</p>
+          <code>{failure}</code>
+          <button onClick={() => set({ screen: 'system', landing: null })}>Back to orbit</button>
+        </div>
+      )}
+      {!ready && !failure && <LoadingScreen text={`Descending to ${site.planet.name}…`} seed={site.planet.name} />}
       <header className="topbar">
         <button className="ghost" data-testid="leave-surface" onClick={() => set({ screen: 'system', landing: null })}>
           ← Back to orbit
