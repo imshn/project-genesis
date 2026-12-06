@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { tip } from '../state/tips.ts';
+import { LoadingScreen } from './LoadingScreen.tsx';
 import { quantity } from '@genesis/core';
 import { planetQuantities, type Planet, type PlanetarySystem } from '@genesis/planetary';
 import { PlanetSurface } from '@genesis/procedural';
@@ -9,6 +11,10 @@ import { simulation } from '../sim/client.ts';
 import { createRenderEngine } from '../render/engine.ts';
 import { SystemRenderer } from '../render/SystemRenderer.ts';
 import { QuantityRow, KindBadge } from './QuantityRow.tsx';
+import { eventId } from '@genesis/campaign';
+import { track, planetFacts } from '../state/campaign.ts';
+import { systemWithLife, useWorlds, withLife, planFor, isLiving } from '../state/worlds.ts';
+import { TerraformPanel, canTerraform, planetConditionsMet } from './TerraformPanel.tsx';
 
 const COMPOSITION_LABEL: Record<Planet['composition'], string> = {
   rocky: 'Rocky planet',
@@ -33,9 +39,18 @@ const PLANET_LABELS: Record<string, string> = {
 
 export function SystemView() {
   const system = useGenesis((s) => s.system);
+  useEffect(() => {
+    if (system) {
+      tip('planet');
+      tip('water');
+    }
+  }, [system]);
+  useEffect(() => {
+    if (system) void track({ type: 'system-visited', id: eventId.system(system.star.name), system: system.star.name });
+  }, [system]);
   return (
     <div className="cosmic">
-      {system ? <SystemCanvas system={system} /> : <div className="loading-system">Forming planets…</div>}
+      {system ? <SystemCanvas system={system} /> : <LoadingScreen text="Forming planets…" seed={String(Date.now() >> 16)} />}
       <header className="topbar">
         <button className="ghost" data-testid="back-to-galaxy" onClick={() => simulation.leaveSystem()}>
           ← Back to the cosmic web
@@ -48,8 +63,10 @@ export function SystemView() {
   );
 }
 
-function SystemCanvas({ system }: { system: PlanetarySystem }) {
+function SystemCanvas({ system: raw }: { system: PlanetarySystem }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const worlds = useWorlds((s) => s.worlds);
+  const system = useMemo(() => systemWithLife(raw, worlds), [raw, worlds]);
   const preferWebGPU = useGenesis((s) => s.quality.preferWebGPU);
   useEffect(() => {
     const canvas = ref.current;
@@ -132,10 +149,28 @@ function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
   const q = planetQuantities(planet);
   const set = useGenesis((s) => s.set);
   const system = useGenesis((s) => s.system)!;
+  const base = useGenesis((s) => s.baseSystem?.planets[index]) ?? planet;
+  const worlds = useWorlds((s) => s.worlds);
+  const [terraform, setTerraform] = useState(false);
+  const terraformed = !!planFor(planet.name);
+  const unlocked = canTerraform(base) && planetConditionsMet(base, system) > 0;
+  useEffect(() => {
+    if (canLandOn(planet)) tip('land');
+    tip('hypotheses');
+  }, [planet]);
+  useEffect(() => {
+    void track({ type: 'planet-surveyed', id: eventId.survey(system.star.name, planet.name), system: system.star.name, planet: planet.name, facts: planetFacts(planet) });
+  }, [planet, system]);
   return (
     <div data-testid="planet-detail">
       <h3>{planet.name}</h3>
-      <PlanetPortrait planet={planet} />
+      <PlanetPortrait planet={withLife(planet, system.star, worlds)} />
+      {(terraformed || isLiving(planet.name, worlds)) && (
+        <p className="world-tags">
+          {terraformed && <span className="tag tag-tf">Terraformed</span>}
+          {isLiving(planet.name, worlds) && <span className="tag tag-life">Living world</span>}
+        </p>
+      )}
       {canLandOn(planet) ? (
         <button className="primary land-btn" data-testid="land" onClick={() => set({ screen: 'surface', landing: index })}>
           Land and explore
@@ -148,6 +183,15 @@ function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
           {lifePossible(prebioticHypotheses(planet, system.star)) ? 'Could life start here? (conditions met)' : 'Could life start here?'}
         </button>
       )}
+      {canTerraform(base) &&
+        (unlocked ? (
+          <button className="ghost tf-btn" data-testid="open-terraform" onClick={() => setTerraform(true)}>
+            {terraformed ? 'Adjust terraforming' : 'Terraform this world'}
+          </button>
+        ) : (
+          <p className="muted small">Terraforming needs at least one origin-of-life condition already met on this world.</p>
+        ))}
+      {terraform && <TerraformPanel base={base} system={system} onClose={() => setTerraform(false)} />}
       <p className="muted small">
         {COMPOSITION_LABEL[planet.composition]}
         {planet.atmosphere ? ', keeps an atmosphere' : ', no lasting atmosphere'}
@@ -164,7 +208,7 @@ function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
   );
 }
 
-function PlanetPortrait({ planet }: { planet: Planet }) {
+export function PlanetPortrait({ planet, size = 160 }: { planet: Planet; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -196,5 +240,5 @@ function PlanetPortrait({ planet }: { planet: Planet }) {
       }
     ctx.putImageData(img, 0, 0);
   }, [planet]);
-  return <canvas ref={ref} className="portrait" style={{ width: 160, height: 160 }} />;
+  return <canvas ref={ref} className="portrait" style={{ width: size, height: size }} />;
 }

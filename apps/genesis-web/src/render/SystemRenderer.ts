@@ -16,6 +16,22 @@ import { Scene } from '@babylonjs/core/scene';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { PlanetarySystem, Planet } from '@genesis/planetary';
 import { PlanetSurface } from '@genesis/procedural';
+import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
+import { GRAPHICS, useSettings } from '../state/settings.ts';
+import { starTexture } from './surface/textures.ts';
+
+/** Rim colour of a planet's atmosphere (FICTIONAL appearance: blue Rayleigh skies, hazy hot worlds). */
+const ATMOSPHERE_RIM: Record<string, [number, number, number]> = {
+  temperate: [0.45, 0.72, 1],
+  frozen: [0.7, 0.85, 1],
+  desert: [1, 0.72, 0.45],
+  lava: [1, 0.45, 0.22],
+  icy: [0.7, 0.85, 1],
+  'gas-giant': [0.95, 0.85, 0.7],
+  'ice-giant': [0.55, 0.8, 1],
+};
 
 /**
  * Orrery view of one planetary system. Orbits follow Kepler's equation in real time
@@ -32,6 +48,8 @@ export class SystemRenderer {
   private readonly camera: ArcRotateCamera;
   private readonly planetMeshes: Mesh[] = [];
   private yearsElapsed = 0;
+  /** Seconds of the arrival glide still to play (0 = done or skipped). */
+  intro = 2.6;
   onPick: (index: number | null) => void = () => {};
 
   constructor(engine: AbstractEngine, private readonly system: PlanetarySystem, private readonly inputs: () => SystemInputs) {
@@ -46,6 +64,19 @@ export class SystemRenderer {
 
     const star = system.star;
     const starColor = blackbodyColor(star.teff);
+    const profile = GRAPHICS[useSettings.getState().graphics];
+
+    // Sky: the host galaxy's band and stars; young systems still sit in their birth nebula.
+    const young = system.disk.present || star.ageGyr < 0.05;
+    const sky = CreateSphere('sky', { diameter: 1800, segments: 24, sideOrientation: Mesh.BACKSIDE }, this.scene);
+    const skyMat = new StandardMaterial('sky-mat', this.scene);
+    skyMat.emissiveTexture = starTexture(this.scene, profile.skyStars, hashString(system.id), young ? 1 : 0);
+    skyMat.disableLighting = true;
+    skyMat.backFaceCulling = false;
+    sky.material = skyMat;
+    sky.isPickable = false;
+    sky.infiniteDistance = true;
+    this.camera.maxZ = 4000;
     const light = new PointLight('star-light', Vector3.Zero(), this.scene);
     light.diffuse = starColor;
     light.intensity = 1.4;
@@ -54,7 +85,7 @@ export class SystemRenderer {
 
     const starMesh = CreateSphere('star', { diameter: 2 * (3 + Math.log10(1 + star.radiusSun * 3) * 3), segments: 32 }, this.scene);
     const sm = new StandardMaterial('star-mat', this.scene);
-    sm.emissiveColor = starColor;
+    sm.emissiveColor = starColor.scale(1.6);
     sm.disableLighting = true;
     starMesh.material = sm;
     const halo = CreateDisc('halo', { radius: 14, tessellation: 48 }, this.scene);
@@ -106,12 +137,61 @@ export class SystemRenderer {
       mat.specularColor = new Color3(0.05, 0.05, 0.05);
       mesh.material = mat;
       mesh.metadata = { index: i };
+      if (p.atmosphere && p.surface.kind !== 'airless') {
+        const rim = ATMOSPHERE_RIM[p.surface.kind] ?? [0.6, 0.75, 1];
+        const glow = CreateSphere(`atmo-${i}`, { diameter: 2 * size * 1.08, segments: 24 }, this.scene);
+        const gm = new StandardMaterial(`atmo-mat-${i}`, this.scene);
+        gm.diffuseColor = Color3.Black();
+        gm.specularColor = Color3.Black();
+        gm.emissiveColor = new Color3(...rim);
+        gm.alpha = 0.9;
+        gm.opacityFresnelParameters = new FresnelParameters();
+        gm.opacityFresnelParameters.leftColor = Color3.White();
+        gm.opacityFresnelParameters.rightColor = Color3.Black();
+        gm.opacityFresnelParameters.power = 3;
+        gm.disableDepthWrite = true;
+        glow.material = gm;
+        glow.parent = mesh;
+        glow.isPickable = false;
+      }
       this.planetMeshes.push(mesh);
     });
 
     this.scene.onPointerObservable.add((info) => {
+      if (info.type === PointerEventTypes.POINTERDOWN) this.intro = 0;
       if (info.type !== PointerEventTypes.POINTERTAP) return;
       this.onPick(this.pickPlanet(this.scene.pointerX, this.scene.pointerY));
+    });
+
+    if (profile.bloom) {
+      const pipe = new DefaultRenderingPipeline('system-post', true, this.scene, [this.camera]);
+      pipe.bloomEnabled = true;
+      pipe.bloomThreshold = 0.7;
+      pipe.bloomWeight = 0.5;
+      pipe.bloomKernel = 64;
+      pipe.fxaaEnabled = true;
+      pipe.imageProcessingEnabled = true;
+      pipe.imageProcessing.toneMappingEnabled = true;
+      pipe.imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+      pipe.imageProcessing.exposure = 1.25;
+      pipe.imageProcessing.vignetteEnabled = true;
+      pipe.imageProcessing.vignetteWeight = 1.6;
+    }
+
+    // Arrival: the camera glides in from deep space towards the star (any click skips it).
+    const restRadius = this.camera.radius, restAlpha = this.camera.alpha, restBeta = this.camera.beta;
+    this.camera.radius = 420;
+    this.camera.alpha = restAlpha - 1.1;
+    this.camera.beta = 1.25;
+    const introStart = performance.now();
+    this.scene.onBeforeRenderObservable.add(() => {
+      if (this.intro <= 0) return;
+      const u = Math.min(1, (performance.now() - introStart) / (this.intro * 1000));
+      const e = 1 - (1 - u) ** 3;
+      this.camera.radius = 420 + (restRadius - 420) * e;
+      this.camera.alpha = restAlpha - 1.1 * (1 - e);
+      this.camera.beta = 1.25 + (restBeta - 1.25) * e;
+      if (u >= 1) this.intro = 0;
     });
 
     let last = performance.now();
@@ -266,4 +346,10 @@ function mulberry(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) % 100000;
 }

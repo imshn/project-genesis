@@ -6,7 +6,9 @@ import { EARTH_CRUST_MASS_FRACTION, element } from '@genesis/chemistry';
 
 /** Earth's standard gravity (m/s², exact by definition). */
 export const G0 = 9.80665;
-/** Take-off speed of a standing human jump of 0.5 m on Earth: √(2 g₀ h). */
+/** Mass of the player's rover, kg (a game design value). */
+export const ROVER_MASS = 180;
+/** Take-off speed of the rover's hop thrusters, chosen to give a 0.5 m hop on Earth: √(2 g₀ h). */
 export const JUMP_SPEED = Math.sqrt(2 * G0 * 0.5);
 
 /** Half-width of the explorable patch, metres. */
@@ -148,8 +150,8 @@ export function createLandingSite(system: PlanetarySystem, planetIndex: number, 
     quantities: () => ({
       gravity: quantity(gravity, 'm/s²', 'established', 'planetary.newton', { note: 'GM/R² for this planet.' }),
       gravityEarth: quantity(gravity / G0, 'g', 'established', 'planetary.newton'),
-      jump: quantity(jumpHeight(gravity), 'm', 'established', 'adventure.ballistics', { note: 'Take-off speed of a 0.5 m jump on Earth; no air drag.' }),
-      weight: quantity(70 * gravity, 'N', 'established', 'adventure.weight', { note: 'For a 70 kg explorer.' }),
+      jump: quantity(jumpHeight(gravity), 'm', 'established', 'adventure.ballistics', { note: 'h = v²/2g. The hop thrusters give the take-off speed of a 0.5 m hop on Earth (3.13 m/s, a game design choice); no air drag.' }),
+      weight: quantity(ROVER_MASS * gravity, 'N', 'established', 'adventure.weight', { note: `m g for the ${ROVER_MASS} kg rover.` }),
       temperature: quantity(planet.tSurface, 'K', 'approximation', 'planetary.greenhouse'),
       escape: quantity(planet.vEscape, 'km/s', 'established', 'planetary.escape'),
       star: quantity(angular, '°', 'established', 'adventure.angular-size', { note: 'The Sun seen from Earth is 0.533°.' }),

@@ -64,3 +64,39 @@ describe('physics helpers', () => {
     expect(m.O / m.Si).toBeCloseTo(28.085 / 15.999, 2);
   });
 });
+
+import { siteEnvironment, sunDirectionAt } from '../src/index.ts';
+
+describe('site environment', () => {
+  it('is deterministic and respects physical limits', () => {
+    for (let k = 0; k < 30; k++) {
+      const sys = generateSystem(`env${k}`, 'env-test', SUN);
+      sys.planets.forEach((p, i) => {
+        if (!canLandOn(p)) return;
+        const site = createLandingSite(sys, i, 7);
+        const a = siteEnvironment(site);
+        const b = siteEnvironment(site);
+        expect(a.weather).toBe(b.weather);
+        expect(a.wind).toBe(b.wind);
+        if (!p.atmosphere) {
+          expect(a.weather).toBe('clear');
+          expect(a.wind).toBe(0);
+          expect(a.clouds).toBe(0);
+        }
+        if (a.weather === 'rain' || a.weather === 'storm') expect(p.tSurface).toBeGreaterThan(273.15);
+        if (a.weather === 'snow') expect(p.tSurface).toBeLessThan(273.15);
+        if (p.tidallyLocked) expect(a.dayLengthHours).toBeNull();
+      });
+    }
+  });
+
+  it('moves the sun across the sky over a day', () => {
+    const { sys, i } = landable();
+    const site = createLandingSite(sys, i, 3);
+    const env = { ...siteEnvironment(site), dayLengthHours: 24 };
+    const noon = sunDirectionAt(site, env, 0.5);
+    const midnight = sunDirectionAt(site, env, 0);
+    expect(noon[1]).toBeGreaterThan(midnight[1]);
+    expect(Math.sign(sunDirectionAt(site, env, 0.3)[0])).toBe(-Math.sign(sunDirectionAt(site, env, 0.7)[0]));
+  });
+});

@@ -144,7 +144,7 @@ Open the lab from the start screen or the cosmic view. Raw data and the generato
 
 ## Adventure mode (Milestone 5)
 
-Land on any rocky or icy planet from the system view and explore a 512 m × 512 m patch on foot. Gravity, jump height,
+Land on any rocky or icy planet from the system view and explore a 512 m × 512 m patch in a third-person robotic rover. Gravity, hop height,
 temperature, the star's size in the sky and which volatiles are frozen, liquid or gaseous all come from the planet
 model; terrain shape is procedural (labelled fictional) and sample compositions are statistical. Physics is Rapier
 (heightfield + kinematic character controller) with the planet's own surface gravity. Collected samples and landings go
@@ -157,6 +157,17 @@ hydrothermal vents, ice) without inventing a probability. Seeding life is a labe
 agent-based ecosystem runs in a Web Worker: organisms carry seven mutating genes, pay metabolic costs from Kleiber's
 law and the metabolic theory of ecology, photosynthesise or hunt, and reproduce. Adaptation, predators and new species
 emerge; a family tree and population chart track them. Details: [docs/science/biology.md](docs/science/biology.md).
+
+## Find-life campaign (Milestone 7)
+
+A goal on top of the sandbox. Eleven objectives in six chapters take the player from visiting a first star to seeding
+life that evolves predators and finding life-starting conditions in a second star system. A tracker at the top of every
+screen shows the current objective; the mission log lists objectives with hints, eight theory pages (habitable zone,
+surface gravity, phases of water, element origins, origin-of-life hypotheses, metabolic scaling, speciation,
+predator-prey cycles, each with citations) that unlock when the player observes the effect they explain, and a score
+breakdown. The campaign never computes physics: it reads facts the planet, adventure and biology models already
+produced, and its points are labelled as a fictional game score. Progress is a log of player events per universe seed,
+stored in IndexedDB (`@genesis/campaign`). Details: [docs/science/campaign.md](docs/science/campaign.md).
 
 ## Scientific assumptions
 
@@ -210,8 +221,9 @@ Resolution scaling drops automatically below 30 fps. The Babylon.js bundle is tr
 3. **Planets** (done): protoplanetary disks, planetary systems, accretion, interior/atmosphere/climate models, procedural terrain from deterministic seeds.
 4. **Chemistry** (done): all 118 elements from cited data (NIST/IUPAC/PubChem), bonding, balanced reactions, kinetics,
    equilibrium, thermodynamics; Three.js molecular laboratory.
-5. **Adventure mode** (done): first-person exploration with Rapier physics, scanner, sampling, notebook, discovery database.
+5. **Adventure mode** (done): third-person rover exploration with Rapier physics, scanner, sampling, notebook, discovery database.
 6. **Biology and evolution** (done): prebiotic chemistry hypotheses, genomes, metabolism, agent-based ecosystems, speciation.
+7. **Find-life campaign** (done): objectives, theory unlocks, discovery score and ranks, persisted per universe.
 
 ## License
 

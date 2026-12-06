@@ -186,3 +186,16 @@ describe('galaxy formation', () => {
     }
   });
 });
+
+import { earlyTypeFraction, galaxyMorphology } from '../src/index.ts';
+describe('galaxy morphology (Bamford et al. 2009 trend)', () => {
+  it('massive galaxies are mostly elliptical, small ones mostly spiral', () => {
+    expect(earlyTypeFraction(1e10)).toBeLessThan(0.3);
+    expect(earlyTypeFraction(3e11)).toBeGreaterThan(0.8);
+    let ell = 0;
+    for (let i = 0; i < 2000; i++) if (galaxyMorphology(`g${i}`, 10 ** 10.6).kind === 'elliptical') ell++;
+    expect(ell / 2000).toBeGreaterThan(0.44);
+    expect(ell / 2000).toBeLessThan(0.56);
+    expect(galaxyMorphology('x', 1e11)).toEqual(galaxyMorphology('x', 1e11));
+  });
+});

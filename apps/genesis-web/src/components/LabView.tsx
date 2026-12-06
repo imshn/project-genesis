@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { eventId } from '@genesis/campaign';
+import { track } from '../state/campaign.ts';
 import { quantity, formatNumber, type ModelKind } from '@genesis/core';
 import {
   ELEMENTS, ELEMENT_SOURCES, THERMO_SOURCES, MOLECULES, SPECIES_THERMO, phaseAt, molarMass, parseFormula, hillFormula,
@@ -15,6 +17,9 @@ export function LabView() {
   const set = useGenesis((s) => s.set);
   const back = useGenesis((s) => s.labReturn);
   const [tab, setTab] = useState<Tab>('table');
+  useEffect(() => {
+    void track({ type: 'lab-used', id: eventId.lab(tab), tool: tab });
+  }, [tab]);
   return (
     <div className="lab" data-testid="lab">
       <header className="topbar lab-top">

@@ -12,10 +12,12 @@
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",
+    "@babylonjs/loaders": "^9.38.1",
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@genesis/adventure": "workspace:*",
     "@genesis/astrophysics": "workspace:*",
     "@genesis/biology": "workspace:*",
+    "@genesis/campaign": "workspace:*",
     "@genesis/chemistry": "workspace:*",
     "@genesis/core": "workspace:*",
     "@genesis/cosmology": "workspace:*",

@@ -353,3 +353,23 @@ export class GalaxySubsystem implements Subsystem<GalaxyState> {
     return [{ subsystem: this.id, level: 'info', code: 'halo-resolution', message: `Minimum resolved halo mass ${this.cellMass().toExponential(2)} M☉ (one grid cell).`, value: this.cellMass() }];
   }
 }
+
+/**
+ * Fraction of central galaxies that are early-type (elliptical or lenticular) at a given stellar
+ * mass. STATISTICAL: a logistic curve with midpoint 10^10.6 M☉ and width 0.45 dex, shaped after the
+ * Galaxy Zoo morphology–mass trend (Bamford et al. 2009, MNRAS 393, 1324), where the early-type
+ * fraction rises from about 20% at 10^10 M☉ to 70–90% above 10^11 M☉.
+ */
+export function earlyTypeFraction(stellarMass: number): number {
+  const x = Math.log10(Math.max(stellarMass, 1));
+  return 1 / (1 + Math.exp(-(x - 10.6) / 0.45));
+}
+
+/** Deterministic shape draw for one galaxy: the same id always gets the same shape. STATISTICAL. */
+export function galaxyMorphology(id: string, stellarMass: number): { kind: 'spiral' | 'elliptical'; orientation: number } {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  const u = ((h >>> 0) % 1_000_003) / 1_000_003;
+  const v = ((Math.imul(h, 2654435761) >>> 0) % 999_983) / 999_983;
+  return { kind: u < earlyTypeFraction(stellarMass) ? 'elliptical' : 'spiral', orientation: v };
+}

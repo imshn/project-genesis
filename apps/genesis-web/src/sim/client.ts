@@ -2,6 +2,7 @@ import { createSaveStore, type SaveFile } from '@genesis/storage';
 import type { UniverseConfig } from '@genesis/universe';
 import { useGenesis } from '../state/store.ts';
 import type { FromWorker, ToWorker } from './protocol.ts';
+import { applyPlans } from '../state/worlds.ts';
 
 /** Bridge between React UI and the simulation worker. */
 class SimulationClient {
@@ -25,7 +26,7 @@ class SimulationClient {
     const s = useGenesis.getState();
     switch (msg.type) {
       case 'ready':
-        s.set({ progress: null, nbody: msg.field.nbody, config: msg.config, field: msg.field, interventions: msg.interventions, view: msg.view, journal: [...msg.view.newEvents], screen: 'cosmic', error: null, playing: false });
+        s.set({ progress: null, nbody: msg.field.nbody, config: msg.config, field: msg.field, interventions: msg.interventions, view: msg.view, journal: [...msg.view.newEvents], screen: s.screen === 'bigbang' ? 'bigbang' : 'cosmic', error: null, playing: false });
         break;
       case 'view':
         s.applyView(msg.view, msg.eventsFrom, msg.tickMs, msg.playing);
@@ -37,7 +38,7 @@ class SimulationClient {
         s.set({ nbody: msg.nbody, progress: null });
         break;
       case 'system':
-        s.set({ system: msg.system, ...(msg.system ? {} : { screen: 'cosmic', error: { message: 'That star has no planetary system to show (only main-sequence stars are supported).' } }) });
+        s.set({ baseSystem: msg.system, system: msg.system ? applyPlans(msg.system) : null, ...(msg.system ? {} : { screen: 'cosmic', error: { message: 'That star has no planetary system to show (only main-sequence stars are supported).' } }) });
         break;
       case 'galaxy':
         s.set({ galaxyDetail: msg.detail });
@@ -74,11 +75,16 @@ class SimulationClient {
     this.send({ type: 'inspectGalaxy', id });
   }
   inspectSystem(galaxyId: string, starIndex: number): void {
-    useGenesis.getState().set({ screen: 'system', system: null, selectedPlanet: null });
     this.send({ type: 'inspectSystem', galaxyId, starIndex });
+    // Dive into the galaxy before the system view takes over (skipped when there is no renderer).
+    const r = (window as unknown as { genesisRenderer?: { flyTo(id: string, ms?: number): Promise<void> } }).genesisRenderer;
+    const go = () => useGenesis.getState().set({ screen: 'system', selectedPlanet: null });
+    useGenesis.getState().set({ system: null, baseSystem: null });
+    if (r && useGenesis.getState().screen === 'cosmic') void r.flyTo(galaxyId, 1000).then(go);
+    else go();
   }
   leaveSystem(): void {
-    useGenesis.getState().set({ screen: 'cosmic', system: null, selectedPlanet: null });
+    useGenesis.getState().set({ screen: 'cosmic', system: null, baseSystem: null, selectedPlanet: null });
   }
   save(name: string): void {
     this.send({ type: 'save', id: `save-${Date.now().toString(36)}`, name });

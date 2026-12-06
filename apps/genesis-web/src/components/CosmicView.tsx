@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { tip } from '../state/tips.ts';
 import { formatNumber } from '@genesis/core';
 import { useGenesis } from '../state/store.ts';
 import { simulation } from '../sim/client.ts';
@@ -15,6 +16,17 @@ export function CosmicView() {
   const set = useGenesis((s) => s.set);
   const progress = useGenesis((s) => s.progress);
 
+  const selectedGalaxy = useGenesis((s) => s.selectedGalaxy);
+  useEffect(() => {
+    if (view && view.galaxies.length > 0) {
+      tip('welcome');
+      tip('galaxies');
+      tip('save');
+    }
+  }, [view && view.galaxies.length > 0]);
+  useEffect(() => {
+    if (selectedGalaxy) tip('star');
+  }, [selectedGalaxy]);
   useEffect(() => {
     void simulation.refreshSaves();
     const onKey = (e: KeyboardEvent) => {
@@ -51,6 +63,9 @@ export function CosmicView() {
         <span className="perf">
           {renderer} · {fps.toFixed(0)} fps
         </span>
+        <button className="ghost" data-testid="open-bigbang" onClick={() => set({ screen: 'bigbang', playing: false })}>
+          Big Bang
+        </button>
         <button className="ghost" data-testid="open-lab" onClick={() => set({ screen: 'lab', labReturn: 'cosmic', playing: false })}>
           Chemistry lab
         </button>

@@ -18,7 +18,9 @@ import type { FieldPayload } from '../sim/protocol.ts';
 import { registerCosmicWebShaders, registerGalaxyShaders } from './cosmicWebShaders.ts';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
-import type { GalaxySummary } from '@genesis/astrophysics';
+import { galaxyMorphology, type GalaxySummary } from '@genesis/astrophysics';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { GRAPHICS, useSettings } from '../state/settings.ts';
 import type { NBodyPayload } from '../sim/protocol.ts';
 import type { RendererKind } from './engine.ts';
 
@@ -167,6 +169,17 @@ export class CosmicWebRenderer {
     this.galaxyMesh.alwaysSelectAsActiveMesh = true;
     this.galaxyMesh.isVisible = false;
 
+    const profile = GRAPHICS[useSettings.getState().graphics];
+    if (profile.bloom) {
+      const pipe = new DefaultRenderingPipeline('cosmic-post', true, this.scene, [this.camera]);
+      pipe.bloomEnabled = true;
+      pipe.bloomThreshold = 0.55;
+      pipe.bloomWeight = 0.45;
+      pipe.bloomKernel = 48;
+      pipe.bloomScale = 0.5;
+      pipe.fxaaEnabled = true;
+    }
+
     this.scene.onPointerObservable.add((info) => {
       if (info.type !== PointerEventTypes.POINTERTAP) return;
       this.onPickGalaxy(this.pickGalaxy(this.scene.pointerX, this.scene.pointerY));
@@ -236,16 +249,17 @@ export class CosmicWebRenderer {
     this.galaxyBuffers = [];
     if (!list.length) return;
     const centers = new Float32Array(list.length * 3);
-    const style = new Float32Array(list.length * 2);
+    const style = new Float32Array(list.length * 4);
     list.forEach((g, i) => {
       const d = this.toDisplay(g.position);
       centers.set([d.x, d.y, d.z], 3 * i);
-      const size = 0.6 + 0.35 * Math.max(0, Math.log10(Math.max(g.stellarMass, 1)) - 9);
-      style.set([g.id === selected ? size * 2.2 : size, g.id === selected ? 1 : 0], 2 * i);
+      const size = 0.8 + 0.45 * Math.max(0, Math.log10(Math.max(g.stellarMass, 1)) - 9);
+      const m = galaxyMorphology(g.id, g.stellarMass);
+      style.set([g.id === selected ? size * 2.2 : size, g.id === selected ? 1 : 0, m.kind === 'elliptical' ? 1 : 0, m.orientation], 4 * i);
     });
     const engine = this.scene.getEngine();
     const c = new VertexBuffer(engine, centers, 'center', { updatable: false, instanced: true, size: 3, stride: 3 });
-    const s = new VertexBuffer(engine, style, 'style', { updatable: false, instanced: true, size: 2, stride: 2 });
+    const s = new VertexBuffer(engine, style, 'style', { updatable: false, instanced: true, size: 4, stride: 4 });
     this.galaxyMesh.setVerticesBuffer(c);
     this.galaxyMesh.setVerticesBuffer(s);
     this.galaxyBuffers = [c, s];
@@ -281,6 +295,30 @@ export class CosmicWebRenderer {
       if (d < bestD) [best, bestD] = [g.id, d];
     }
     return best;
+  }
+
+  /** Cinematic dolly towards a galaxy; resolves when the camera arrives. */
+  flyTo(id: string, ms = 1100): Promise<void> {
+    const g = this.galaxyList.find((x) => x.id === id);
+    if (!g) return Promise.resolve();
+    const cam = this.camera;
+    cam.useAutoRotationBehavior = false;
+    const from = { t: cam.target.clone(), r: cam.radius, a: cam.alpha };
+    const to = this.toDisplay(g.position);
+    const start = performance.now();
+    return new Promise((resolve) => {
+      const obs = this.scene.onBeforeRenderObservable.add(() => {
+        const u = Math.min(1, (performance.now() - start) / ms);
+        const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+        cam.target = Vector3.Lerp(from.t, to, e);
+        cam.radius = from.r + (2.5 - from.r) * e;
+        cam.alpha = from.a + 0.6 * e;
+        if (u >= 1) {
+          this.scene.onBeforeRenderObservable.remove(obs);
+          resolve();
+        }
+      });
+    });
   }
 
   render(): void {
