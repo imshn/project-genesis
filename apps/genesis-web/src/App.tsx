@@ -6,6 +6,7 @@ import { SystemView } from './components/SystemView.tsx';
 import { LabView } from './components/LabView.tsx';
 import { SurfaceView } from './components/SurfaceView.tsx';
 import { LifeView } from './components/LifeView.tsx';
+import { BigBangView } from './components/BigBangView.tsx';
 import { useEffect } from 'react';
 import { MissionTracker } from './components/MissionLog.tsx';
 import { SettingsButton, SettingsMenu } from './components/SettingsMenu.tsx';
@@ -17,7 +18,7 @@ export function App() {
   const set = useGenesis((s) => s.set);
   useEffect(() => {
     // The surface sets its own soundscape from the planet; every other screen has its own.
-    if (screen !== 'surface') audio.setScene(screen === 'create' ? 'menu' : screen === 'life' ? 'life' : screen === 'lab' ? 'lab' : screen === 'system' ? 'system' : 'cosmic');
+    if (screen !== 'surface') audio.setScene(screen === 'create' || screen === 'bigbang' ? 'menu' : screen === 'life' ? 'life' : screen === 'lab' ? 'lab' : screen === 'system' ? 'system' : 'cosmic');
   }, [screen]);
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -32,8 +33,8 @@ export function App() {
       <SettingsButton />
       <SettingsMenu />
       <TipToast />
-      {screen === 'create' ? <CreateUniverse /> : screen === 'system' ? <SystemView /> : screen === 'lab' ? <LabView /> : screen === 'surface' ? <SurfaceView /> : screen === 'life' ? <LifeView /> : <CosmicView />}
-      {screen !== 'create' && <MissionTracker />}
+      {screen === 'create' ? <CreateUniverse /> : screen === 'system' ? <SystemView /> : screen === 'lab' ? <LabView /> : screen === 'surface' ? <SurfaceView /> : screen === 'life' ? <LifeView /> : screen === 'bigbang' ? <BigBangView /> : <CosmicView />}
+      {screen !== 'create' && screen !== 'bigbang' && <MissionTracker />}
       {error && screen !== 'create' && (
         <div className="toast" role="alert">
           <strong>{error.message}</strong>

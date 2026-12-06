@@ -63,6 +63,9 @@ export function CosmicView() {
         <span className="perf">
           {renderer} · {fps.toFixed(0)} fps
         </span>
+        <button className="ghost" data-testid="open-bigbang" onClick={() => set({ screen: 'bigbang', playing: false })}>
+          Big Bang
+        </button>
         <button className="ghost" data-testid="open-lab" onClick={() => set({ screen: 'lab', labReturn: 'cosmic', playing: false })}>
           Chemistry lab
         </button>

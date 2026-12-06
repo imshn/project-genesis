@@ -26,7 +26,7 @@ class SimulationClient {
     const s = useGenesis.getState();
     switch (msg.type) {
       case 'ready':
-        s.set({ progress: null, nbody: msg.field.nbody, config: msg.config, field: msg.field, interventions: msg.interventions, view: msg.view, journal: [...msg.view.newEvents], screen: 'cosmic', error: null, playing: false });
+        s.set({ progress: null, nbody: msg.field.nbody, config: msg.config, field: msg.field, interventions: msg.interventions, view: msg.view, journal: [...msg.view.newEvents], screen: s.screen === 'bigbang' ? 'bigbang' : 'cosmic', error: null, playing: false });
         break;
       case 'view':
         s.applyView(msg.view, msg.eventsFrom, msg.tickMs, msg.playing);

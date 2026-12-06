@@ -421,3 +421,27 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .discovery-banner.miss { border-color: rgba(255, 140, 120, 0.45); box-shadow: none; }
 @keyframes discover-in { from { opacity: 0; transform: translate(-50%, -12px) scale(0.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes discover-glow { 0% { filter: brightness(1.8); } 100% { filter: brightness(1); } }
+
+/* ── Big Bang ─────────────────────────────────────────────── */
+.bigbang { position: fixed; inset: 0; background: #000; overflow: hidden; color: var(--text); }
+.bigbang canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bigbang .bb-fx { pointer-events: none; }
+.bb-epoch { position: absolute; left: 28px; top: 78px; max-width: 430px; padding: 18px 20px; background: linear-gradient(135deg, rgba(4, 6, 14, 0.78), rgba(4, 6, 14, 0.35)); border-left: 2px solid var(--accent-2); border-radius: 4px; animation: bbIn 0.9s ease-out; backdrop-filter: blur(3px); }
+.bb-epoch h1 { font-size: 26px; font-weight: 300; letter-spacing: 0.04em; margin: 0 0 8px; color: #fff; }
+.bb-epoch p { font-size: 14px; line-height: 1.55; margin: 10px 0 0; color: #d9e2f2; }
+.bb-epoch .bb-note { font-size: 12.5px; color: #aab6cc; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 9px; }
+@keyframes bbIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.bb-dials { position: absolute; right: 24px; top: 78px; width: 300px; display: flex; flex-direction: column; gap: 6px; }
+.bb-dial { background: rgba(4, 6, 14, 0.62); padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.06); backdrop-filter: blur(3px); }
+.bb-dial span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+.bb-dial strong { display: block; font-size: 15px; font-weight: 500; color: #fff; margin-top: 2px; }
+.bb-dial small { display: block; font-size: 11.5px; color: #aab6cc; margin-top: 1px; }
+.bb-controls { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; align-items: center; gap: 14px; }
+.bb-track { position: relative; flex: 1; }
+.bb-track input[type='range'] { width: 100%; }
+.bb-marks { position: relative; height: 10px; margin-top: 2px; }
+.bb-marks span { position: absolute; top: 0; width: 2px; height: 9px; background: rgba(255, 255, 255, 0.35); cursor: pointer; transform: translateX(-1px); }
+.bb-marks span.on { background: var(--accent-2); height: 10px; }
+.bb-end { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); text-align: center; animation: bbIn 1.2s ease-out; }
+.bb-end p { font-size: 16px; color: #e6ecf7; text-shadow: 0 1px 8px #000; }
+@media (max-width: 900px) { .bb-dials { display: none; } .bb-epoch { right: 20px; max-width: none; } }

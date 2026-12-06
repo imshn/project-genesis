@@ -124,6 +124,10 @@ export function SettingsMenu() {
                 <span>Show tutorial hints</span>
                 <input type="checkbox" checked={s.tutorials} onChange={(e) => s.update({ tutorials: e.target.checked })} />
               </label>
+              <label className="set-row">
+                <span>Play the Big Bang for new universes</span>
+                <input type="checkbox" data-testid="bigbang-intro" checked={s.bigBangIntro} onChange={(e) => s.update({ bigBangIntro: e.target.checked })} />
+              </label>
               <button className="ghost small" data-testid="replay-tips" onClick={resetTips}>
                 Replay tutorial hints
               </button>
