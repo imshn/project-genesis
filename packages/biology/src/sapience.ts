@@ -1,5 +1,5 @@
 import { Rng } from '@genesis/mathematics';
-import { hasMilestone, type DeepTimeState, type DeepTimeWorld } from './deeptime.ts';
+import { hasMilestone, type CreatureSpec, type DeepTimeState, type DeepTimeWorld } from './deeptime.ts';
 
 /**
  * The rise of minds: when could a "race of humans" start on a simulated world?
@@ -158,4 +158,31 @@ export function mindTimeline(state: DeepTimeState, world: DeepTimeWorld): MindTi
 /** Myr after life began when the race of "humans" (language and symbols) began, if it has. */
 export function humanityStart(tl: MindTimeline): number | null {
   return tl.reached.find((e) => e.id === 'symbols')?.myr ?? null;
+}
+
+/**
+ * The clever animals on the explorable surface, from the minds timeline:
+ *  - once big-brained social animals exist, a troop of ape-like climbers;
+ *  - once a lineage walks upright, the people themselves, carrying what their stage allows.
+ * Body mass and height copy Earth's apes and hominins (chimpanzee ~45 kg; people 50–70 kg and
+ * 1.5–1.7 m), because nothing better is known; shapes and colours are FICTIONAL. Each species
+ * records its latest stage in `mind`, which the surface uses to build camps, villages or cities.
+ */
+export function peopleFor(state: DeepTimeState, world: DeepTimeWorld): { species: CreatureSpec[]; stage: MindStageId | null } {
+  const tl = mindTimeline(state, world);
+  if (tl.reached.length === 0 || tl.aquatic) return { species: [], stage: null };
+  const stage = tl.reached[tl.reached.length - 1]!.id;
+  const rng = Rng.fromSeed(`people:${world.seed}`);
+  const syl = ['an', 'ka', 'mi', 'ro', 'te', 'ul', 'sa', 'vi', 'no', 'ze'];
+  const word = () => syl[Math.floor(rng.next() * syl.length)]! + syl[Math.floor(rng.next() * syl.length)]!;
+  const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
+  const species: CreatureSpec[] = [];
+  const apeName = cap(word());
+  const peopleName = cap(word() + word().slice(0, 1));
+  const hue = rng.next();
+  species.push({ id: 'ape', name: `${apeName} ape`, plan: 'ape', mass: 35 + 30 * rng.next(), length: 1.1, legFactor: 1, diet: 'grazer', hue, herd: 5 + Math.floor(rng.next() * 5), mind: 'social-brains' });
+  if (tl.reached.some((e) => e.id === 'upright')) {
+    species.push({ id: 'people', name: `${peopleName} people`, plan: 'biped', mass: 50 + 20 * rng.next(), length: 1.5 + 0.2 * rng.next(), legFactor: 1, diet: 'grazer', hue: (hue + 0.1) % 1, herd: 1, mind: stage });
+  }
+  return { species, stage };
 }

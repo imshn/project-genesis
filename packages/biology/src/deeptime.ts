@@ -272,7 +272,9 @@ export function largestOrganism(s: DeepTimeState, w: DeepTimeWorld): number {
 export interface CreatureSpec {
   readonly id: string;
   readonly name: string;
-  readonly plan: 'quadruped' | 'hexapod' | 'crawler' | 'flyer';
+  readonly plan: 'quadruped' | 'hexapod' | 'crawler' | 'flyer' | 'swimmer' | 'ape' | 'biped';
+  /** For thinking species: the furthest step on the rise of minds they have reached. */
+  readonly mind?: string;
   /** Body mass, kg. */
   readonly mass: number;
   /** Body length, m. */
@@ -344,6 +346,32 @@ export function faunaFor(s: DeepTimeState, w: DeepTimeWorld): CreatureSpec[] {
   if (hasMilestone(s, 'flight')) {
     const mass = Math.max(0.05, flyerLimit(w) * (0.05 + 0.4 * rng.next()));
     out.push({ id: 'f0', name: name(), plan: 'flyer', mass, length: lengthOf(mass), legFactor, diet: 'hunter', hue: rng.next(), herd: 3 + Math.floor(rng.next() * 4) });
+  }
+  return out;
+}
+
+/**
+ * Sea animals, for the standing water of the explorable surface. They appear with the first animals
+ * in the oceans (long before land animals). Water carries their weight, so gravity sets no size
+ * limit; oxygen does (dissolved oxygen follows the air). Masses are log-uniform from 10 g up to
+ * 50 kg × (O₂/PAL) before the explosion of body plans and 2 t × (O₂/PAL) after it (APPROXIMATION,
+ * scaled to Earth's Ediacaran and Phanerozoic seas). Shapes and colours are FICTIONAL.
+ */
+export function seaLifeFor(s: DeepTimeState, w: DeepTimeWorld): CreatureSpec[] {
+  if (!hasMilestone(s, 'animals') || !w.liquidWater) return [];
+  const rng = Rng.fromSeed(`sea:${w.seed}:${eraOf(s).era}`);
+  const big = hasMilestone(s, 'radiation');
+  const maxMass = Math.max(0.2, (big ? 2000 : 50) * Math.min(1, s.oxygen));
+  const out: CreatureSpec[] = [];
+  const count = big ? 3 : 1;
+  for (let i = 0; i < count; i++) {
+    const u = i === 0 && big ? 0.7 + 0.3 * rng.next() : rng.next() ** 1.6;
+    const mass = Math.exp(Math.log(0.01) + u * (Math.log(maxMass) - Math.log(0.01)));
+    out.push({
+      id: `s${i}`, name: `${['Ae', 'Lu', 'Ma', 'Ri', 'So', 'Te'][Math.floor(rng.next() * 6)]}${['rel', 'quon', 'vash', 'thil', 'mor', 'sae'][Math.floor(rng.next() * 6)]}`,
+      plan: 'swimmer', mass, length: 3.2 * Math.cbrt(mass / 1000), legFactor: 1,
+      diet: i === count - 1 && big ? 'hunter' : 'grazer', hue: rng.next(), herd: mass > 200 ? 2 + Math.floor(rng.next() * 3) : 6 + Math.floor(rng.next() * 10),
+    });
   }
   return out;
 }

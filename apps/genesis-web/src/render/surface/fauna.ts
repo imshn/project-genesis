@@ -28,7 +28,7 @@ import { PATCH_HALF, type LandingSite } from '@genesis/adventure';
  * bunching in storms) are FICTIONAL.
  */
 
-type Behaviour = 'walk' | 'graze' | 'alert' | 'flee' | 'hunt' | 'feed' | 'rest' | 'down';
+type Behaviour = 'walk' | 'graze' | 'alert' | 'flee' | 'hunt' | 'feed' | 'rest' | 'down' | 'work' | 'wave';
 
 interface Leg {
   hip: TransformNode;
@@ -77,6 +77,10 @@ interface Build {
   tail: TransformNode[];
   legs: Leg[];
   wings: { inner: TransformNode; outer: TransformNode; side: -1 | 1 }[];
+  /** Arms of upright walkers (shoulder and elbow). */
+  arms: { shoulder: TransformNode; elbow: TransformNode; side: -1 | 1 }[];
+  /** Constant forward-up tilt of the body (apes lean on long arms). */
+  pitch: number;
   hipHeight: number;
   torsoLen: number;
   girth: number;
@@ -97,6 +101,8 @@ export interface FaunaOptions {
   addShadow(m: AbstractMesh): void;
   /** A kinematic collider following a big animal; returns its mover. */
   addBody(radius: number, halfHeight: number): (x: number, y: number, z: number) => void;
+  /** Where the people live, and their fire, if there are people. */
+  camp?: { x: number; z: number; fire: { x: number; z: number } | null; radius: number; population: number } | null;
 }
 
 const hsl = (h: number, s: number, l: number): [number, number, number] => {
@@ -162,6 +168,8 @@ class Kit {
   readonly dark: PBRMaterial;
   readonly bone: PBRMaterial;
   readonly membrane: PBRMaterial;
+  readonly cloth: PBRMaterial;
+  readonly wood: PBRMaterial;
   constructor(scene: Scene, readonly spec: CreatureSpec, seed: number) {
     const m = (name: string, color: Color3, rough: number) => {
       const p = new PBRMaterial(name, scene);
@@ -181,6 +189,9 @@ class Kit {
     this.membrane.backFaceCulling = false;
     this.membrane.subSurface.isTranslucencyEnabled = true;
     this.membrane.subSurface.translucencyIntensity = 0.8;
+    const [cr, cg, cb] = hsl((spec.hue + 0.45) % 1, 0.45, 0.38);
+    this.cloth = m(`cloth-${spec.id}`, new Color3(cr, cg, cb), 0.9);
+    this.wood = m(`wood-${spec.id}`, new Color3(0.36, 0.25, 0.15), 0.85);
   }
   part(key: string, make: () => Mesh, material: PBRMaterial): AbstractMesh {
     let t = this.templates.get(key);
@@ -216,12 +227,35 @@ export class Fauna {
     let seed = site.id.split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 2166136261);
     this.rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
     this.g = site.gravity;
+    let near = 0;
     fauna.forEach((spec, k) => {
       const kit = new Kit(scene, spec, k * 7 + spec.name.length);
       this.kits.push(kit);
+      if (spec.plan === 'biped') {
+        // The people live together at their camp, village or city.
+        const camp = o.camp;
+        if (!camp) return;
+        const herd: Herd = { spec, x: camp.x, z: camp.z, tx: camp.x, tz: camp.z, wait: 1e9 };
+        this.herds.push(herd);
+        const n = Math.max(3, Math.round(camp.population * (o.detail >= 1 ? 1 : 0.6)));
+        for (let i = 0; i < n; i++) {
+          const a = this.makeAnimal(kit, herd);
+          const t = this.rnd() * 6.28, r = 4 + this.rnd() * camp.radius;
+          a.offset = [Math.cos(t) * r, Math.sin(t) * r];
+          a.x = camp.x + a.offset[0];
+          a.z = camp.z + a.offset[1];
+          a.state = 'work';
+          this.animals.push(a);
+        }
+        return;
+      }
+      const swimmer = spec.plan === 'swimmer';
       const herds = spec.plan === 'flyer' ? 1 : spec.mass > 5000 ? 1 : 2;
       for (let h = 0; h < herds; h++) {
-        const p = this.landPoint(30, PATCH_HALF * 0.8);
+        // The first herd of the first few land species grazes within sight of the landing.
+        const close = !swimmer && spec.plan !== 'flyer' && h === 0 && near < 2;
+        const p = swimmer ? this.waterPoint(10, PATCH_HALF * 0.85) : close ? (this.landPoint(28, 75) ?? this.landPoint(30, PATCH_HALF * 0.8)) : this.landPoint(30, PATCH_HALF * 0.8);
+        if (close && p) near++;
         if (!p) continue;
         const herd: Herd = { spec, x: p[0], z: p[1], tx: p[0], tz: p[1], wait: 0 };
         this.herds.push(herd);
@@ -241,6 +275,23 @@ export class Fauna {
     return null;
   }
 
+  private waterPoint(rMin: number, rMax: number): [number, number] | null {
+    if (this.site.liquidLevel == null || this.site.liquid !== 'water') return null;
+    for (let tries = 0; tries < 80; tries++) {
+      const r = rMin + (rMax - rMin) * Math.sqrt(this.rnd());
+      const a = this.rnd() * Math.PI * 2;
+      const x = r * Math.cos(a), z = r * Math.sin(a);
+      if (this.isWater(x, z)) return [x, z];
+    }
+    return null;
+  }
+
+  /** Deep enough to swim in. */
+  private isWater(x: number, z: number, depth = 0.8): boolean {
+    if (this.site.liquidLevel == null || Math.abs(x) > PATCH_HALF + 300 || Math.abs(z) > PATCH_HALF + 300) return false;
+    return this.site.height(x, z) < this.site.liquidLevel - depth;
+  }
+
   private isLand(x: number, z: number, maxSlope = 1.2): boolean {
     if (Math.abs(x) > PATCH_HALF - 4 || Math.abs(z) > PATCH_HALF - 4) return false;
     const y = this.site.height(x, z);
@@ -256,6 +307,8 @@ export class Fauna {
 
   /** Build an articulated body. Units: metres; the root sits on the ground, facing +z. */
   private build(kit: Kit, root: TransformNode): Build {
+    if (kit.spec.plan === 'biped') return this.buildBiped(kit, root);
+    if (kit.spec.plan === 'swimmer') return this.buildSwimmer(kit, root);
     const spec = kit.spec;
     const scene = this.scene;
     const L = spec.length;
@@ -279,18 +332,19 @@ export class Fauna {
     const flyer = spec.plan === 'flyer';
     const crawler = spec.plan === 'crawler';
     const hexapod = spec.plan === 'hexapod';
+    const ape = spec.plan === 'ape';
     const volume = spec.mass / 1000;
-    const torsoLen = L * (flyer ? 0.42 : crawler ? 0.62 : 0.56);
+    const torsoLen = L * (flyer ? 0.42 : crawler ? 0.62 : ape ? 0.5 : 0.56);
     // Torso holds ~85% of the volume: an ellipsoid of length torsoLen and diameter `girth`.
     const girth = Math.min(torsoLen * 0.95, 2 * Math.sqrt((0.85 * volume) / ((4 / 3) * Math.PI * (torsoLen / 2))));
     const big = spec.mass > 3000;
-    const hipHeight = flyer ? 0 : crawler ? girth * 0.45 : Math.max(girth * 0.75, L * (big ? 0.26 : 0.22));
+    const hipHeight = flyer ? 0 : crawler ? girth * 0.45 : ape ? L * 0.36 : Math.max(girth * 0.75, L * (big ? 0.26 : 0.22));
     const pelvis = node('pelvis', root, [0, hipHeight + girth * (crawler ? 0.1 : 0.3), 0]);
     attach(kit.part('torso', () => lump(CreateSphere('torso', { diameter: 1, segments: 14 }, scene), 0.04, 1), kit.skin), pelvis, [0, 0, 0], [girth * (crawler ? 1.15 : 0.82), girth * (crawler ? 0.8 : 1.12), torsoLen]);
     if (big && spec.diet === 'grazer') attach(kit.part('hump', () => CreateSphere('hump', { diameter: 1, segments: 10 }, scene), kit.skin), pelvis, [0, girth * 0.32, torsoLen * 0.1], [girth * 0.6, girth * 0.4, torsoLen * 0.5]);
 
     // Neck: a chain of segments. Long for big grazers (browsing high), short for hunters.
-    const neckLen = flyer ? L * 0.12 : (big && spec.diet === 'grazer' ? 0.42 : spec.diet === 'hunter' ? 0.14 : 0.2) * L;
+    const neckLen = flyer ? L * 0.12 : ape ? L * 0.06 : (big && spec.diet === 'grazer' ? 0.42 : spec.diet === 'hunter' ? 0.14 : 0.2) * L;
     const segs = neckLen > L * 0.3 ? 5 : 3;
     const neck: TransformNode[] = [];
     let parent: TransformNode = node('neck-base', pelvis, [0, girth * 0.15, torsoLen * 0.42]);
@@ -304,7 +358,7 @@ export class Fauna {
       neck.push(seg);
       parent = seg;
     }
-    const headSize = Math.max(girth * 0.32, L * (spec.diet === 'hunter' ? 0.12 : 0.08));
+    const headSize = ape ? L * 0.2 : Math.max(girth * 0.32, L * (spec.diet === 'hunter' ? 0.12 : 0.08));
     const head = node('head', parent, [0, 0, segLen]);
     head.rotation.x = big && spec.diet === 'grazer' ? 0.8 : 0.3;
     attach(kit.part('skull', () => lump(CreateSphere('h', { diameter: 1, segments: 10 }, scene), 0.05, 4), kit.skin), head, [0, 0, headSize * 0.35], [headSize * 0.8, headSize * 0.75, headSize * 1.25]);
@@ -328,7 +382,7 @@ export class Fauna {
 
     // Tail: a tapering chain that sways.
     const tail: TransformNode[] = [];
-    const tailLen = L * (flyer ? 0.3 : crawler ? 0.12 : 0.32);
+    const tailLen = L * (flyer ? 0.3 : crawler ? 0.12 : ape ? 0.02 : 0.32);
     const tsegs = 4;
     parent = node('tail-base', pelvis, [0, girth * 0.05, -torsoLen * 0.42]);
     parent.rotation.x = flyer ? 0 : -0.25;
@@ -354,11 +408,13 @@ export class Fauna {
           const z = (pairs === 2 ? (p === 0 ? 0.32 : -0.3) : 0.3 - p * 0.3) * torsoLen;
           const hip = node(`hip-${p}-${side}`, pelvis, [side * girth * (crawler ? 0.48 : 0.3), -girth * 0.15, z]);
           if (crawler || hexapod) hip.rotation.z = side * 0.8;
-          attach(kit.part('thigh', () => CreateCylinder('u', { height: 1, diameterTop: 1.25, diameterBottom: 0.85, tessellation: 9 }, scene), kit.skin), hip, [0, -upper / 2, 0], [legD, upper * 1.08, legD]);
-          const knee = node(`knee-${p}-${side}`, hip, [0, -upper, 0]);
+          // Apes lean on long arms: the front limbs are a third longer than the legs.
+          const k = ape && p === 0 ? 1.45 : 1;
+          attach(kit.part('thigh', () => CreateCylinder('u', { height: 1, diameterTop: 1.25, diameterBottom: 0.85, tessellation: 9 }, scene), kit.skin), hip, [0, (-upper * k) / 2, 0], [legD, upper * 1.08 * k, legD]);
+          const knee = node(`knee-${p}-${side}`, hip, [0, -upper * k, 0]);
           if (crawler || hexapod) knee.rotation.z = side * -1.3;
-          attach(kit.part('shin', () => CreateCylinder('l', { height: 1, diameterTop: 0.85, diameterBottom: 0.7, tessellation: 8 }, scene), kit.skin), knee, [0, -lower / 2, 0], [legD * 0.85, lower, legD * 0.85]);
-          attach(kit.part('foot', () => CreateSphere('f', { diameter: 1, segments: 6 }, scene), kit.skin), knee, [0, -lower, legD * 0.25], [legD * 1.25, legD * 0.45, legD * 1.6]);
+          attach(kit.part('shin', () => CreateCylinder('l', { height: 1, diameterTop: 0.85, diameterBottom: 0.7, tessellation: 8 }, scene), kit.skin), knee, [0, (-lower * k) / 2, 0], [legD * 0.85, lower * k, legD * 0.85]);
+          attach(kit.part('foot', () => CreateSphere('f', { diameter: 1, segments: 6 }, scene), kit.skin), knee, [0, -lower * k, legD * 0.25], [legD * 1.25, legD * 0.45, legD * 1.6]);
           legs.push({ hip, knee, offset: offsets[legs.length], side });
         }
       }
@@ -374,7 +430,113 @@ export class Fauna {
         wings.push({ inner, outer, side });
       }
     }
-    return { pelvis, neck, head, jaw, tail, legs, wings, hipHeight, torsoLen, girth, meshes };
+    if (ape) pelvis.rotation.x = -0.35;
+    return { pelvis, neck, head, jaw, tail, legs, wings, arms: [], pitch: ape ? -0.35 : 0, hipHeight, torsoLen, girth, meshes };
+  }
+
+  private parts(kit: Kit, root: TransformNode) {
+    const scene = this.scene;
+    const meshes: AbstractMesh[] = [];
+    const node = (name: string, parent: TransformNode, pos: [number, number, number]) => {
+      const n = new TransformNode(name, scene);
+      n.parent = parent;
+      n.position.set(...pos);
+      this.nodes.push(n);
+      return n;
+    };
+    const attach = (m: AbstractMesh, parent: TransformNode, pos: [number, number, number] = [0, 0, 0], scale?: [number, number, number], rot?: [number, number, number]) => {
+      m.parent = parent;
+      m.position.set(...pos);
+      if (scale) m.scaling.set(...scale);
+      if (rot) m.rotation.set(...rot);
+      this.o.addShadow(m);
+      meshes.push(m);
+      return m;
+    };
+    void root;
+    return { node, attach, meshes, kit };
+  }
+
+  /**
+   * People: upright, two legs, two free arms, a big head. Height and mass copy Earth's hominins.
+   * What they wear and carry follows their stage: bare and furred before language, dressed after;
+   * spears once they make stone tools.
+   */
+  private buildBiped(kit: Kit, root: TransformNode): Build {
+    const { node, attach, meshes } = this.parts(kit, root);
+    const scene = this.scene;
+    const spec = kit.spec;
+    const H = spec.length;
+    const stages = ['upright', 'tool-makers', 'fire', 'symbols', 'farming', 'cities', 'radio'];
+    const level = stages.indexOf(spec.mind ?? 'upright');
+    const dressed = level >= 3;
+    const hipHeight = H * 0.5;
+    const torsoLen = H * 0.3;
+    const width = H * 0.2;
+    const pelvis = node('pelvis', root, [0, hipHeight, 0]);
+    const chest = node('chest', pelvis, [0, torsoLen * 0.5, 0]);
+    const body = dressed ? kit.cloth : kit.skin;
+    attach(kit.part('b-torso', () => lump(CreateSphere('bt', { diameter: 1, segments: 12 }, scene), 0.03, 2), body), chest, [0, 0, 0], [width, torsoLen * 1.15, width * 0.62]);
+    attach(kit.part('b-hips', () => CreateSphere('bh', { diameter: 1, segments: 10 }, scene), body), pelvis, [0, 0, 0], [width * 0.9, torsoLen * 0.45, width * 0.6]);
+    const neck = node('neck', chest, [0, torsoLen * 0.55, 0]);
+    const head = node('head', neck, [0, H * 0.07, 0]);
+    // A large rounded braincase over a small face.
+    attach(kit.part('b-head', () => lump(CreateSphere('bhd', { diameter: 1, segments: 12 }, scene), 0.025, 5), kit.skin), head, [0, 0, 0], [H * 0.12, H * 0.14, H * 0.135]);
+    for (const sx of [-1, 1]) attach(kit.part('eye', () => CreateSphere('e', { diameter: 1, segments: 8 }, scene), kit.dark), head, [sx * H * 0.025, H * 0.01, H * 0.062], [H * 0.018, H * 0.018, H * 0.012]);
+    if (!dressed) attach(kit.part('b-brow', () => CreateSphere('bb', { diameter: 1, segments: 8 }, scene), kit.skin), head, [0, H * 0.028, H * 0.05], [H * 0.1, H * 0.025, H * 0.04]);
+    const legs: Leg[] = [];
+    const legD = H * 0.065;
+    for (const side of [-1, 1] as const) {
+      const hip = node(`b-hip-${side}`, pelvis, [side * width * 0.28, 0, 0]);
+      attach(kit.part('b-thigh', () => CreateCylinder('bth', { height: 1, diameterTop: 1.2, diameterBottom: 0.8, tessellation: 9 }, scene), body), hip, [0, -hipHeight * 0.25, 0], [legD, hipHeight * 0.52, legD]);
+      const knee = node(`b-knee-${side}`, hip, [0, -hipHeight * 0.5, 0]);
+      attach(kit.part('b-shin', () => CreateCylinder('bsh', { height: 1, diameterTop: 0.85, diameterBottom: 0.6, tessellation: 8 }, scene), dressed && level >= 5 ? kit.cloth : kit.skin), knee, [0, -hipHeight * 0.24, 0], [legD * 0.85, hipHeight * 0.5, legD * 0.85]);
+      attach(kit.part('b-foot', () => CreateSphere('bf', { diameter: 1, segments: 6 }, scene), dressed ? kit.wood : kit.skin), knee, [0, -hipHeight * 0.48, legD * 0.5], [legD * 1.1, legD * 0.5, legD * 2.2]);
+      legs.push({ hip, knee, offset: side < 0 ? 0 : 0.5, side });
+    }
+    const arms: Build['arms'] = [];
+    const armD = H * 0.05;
+    for (const side of [-1, 1] as const) {
+      const shoulder = node(`b-sh-${side}`, chest, [side * width * 0.55, torsoLen * 0.38, 0]);
+      attach(kit.part('b-upper', () => CreateCylinder('bua', { height: 1, diameterTop: 1, diameterBottom: 0.8, tessellation: 8 }, scene), body), shoulder, [0, -H * 0.085, 0], [armD, H * 0.18, armD]);
+      const elbow = node(`b-el-${side}`, shoulder, [0, -H * 0.17, 0]);
+      attach(kit.part('b-fore', () => CreateCylinder('bfa', { height: 1, diameterTop: 0.85, diameterBottom: 0.65, tessellation: 8 }, scene), kit.skin), elbow, [0, -H * 0.08, 0], [armD * 0.85, H * 0.16, armD * 0.85]);
+      attach(kit.part('b-hand', () => CreateSphere('bha', { diameter: 1, segments: 6 }, scene), kit.skin), elbow, [0, -H * 0.17, 0], [armD * 1.2, armD * 1.5, armD * 0.8]);
+      // Tool makers carry a spear (later a staff) in the right hand.
+      if (side === 1 && level >= 1 && level < 6)
+        attach(kit.part('b-spear', () => CreateCylinder('bsp', { height: 1, diameter: 1, tessellation: 5 }, scene), kit.wood), elbow, [0, -H * 0.17, 0], [H * 0.02, H * 1.15, H * 0.02], [0.25, 0, 0]);
+      arms.push({ shoulder, elbow, side });
+    }
+    if (level >= 3) attach(kit.part('b-hair', () => CreateSphere('bhr', { diameter: 1, segments: 10 }, scene), kit.dark), head, [0, H * 0.03, -H * 0.012], [H * 0.125, H * 0.11, H * 0.13]);
+    return { pelvis, neck: [neck], head, jaw: null, tail: [], legs, wings: [], arms, pitch: 0, hipHeight, torsoLen, girth: width, meshes };
+  }
+
+  /** Sea animals: a streamlined body, a tail fin that drives it, side fins. */
+  private buildSwimmer(kit: Kit, root: TransformNode): Build {
+    const { node, attach, meshes } = this.parts(kit, root);
+    const scene = this.scene;
+    const L = kit.spec.length;
+    const torsoLen = L * 0.62;
+    const girth = Math.min(torsoLen * 0.4, 2 * Math.sqrt((0.9 * kit.spec.mass / 1000) / ((4 / 3) * Math.PI * (torsoLen / 2))));
+    const pelvis = node('pelvis', root, [0, 0, 0]);
+    attach(kit.part('fish-body', () => lump(CreateSphere('fb', { diameter: 1, segments: 14 }, scene), 0.03, 3), kit.skin), pelvis, [0, 0, 0], [girth * 0.7, girth, torsoLen]);
+    attach(kit.part('fish-dorsal', () => CreateSphere('fd', { diameter: 1, segments: 8 }, scene), kit.membrane), pelvis, [0, girth * 0.55, -torsoLen * 0.05], [girth * 0.06, girth * 0.6, torsoLen * 0.3], [0.4, 0, 0]);
+    for (const sx of [-1, 1]) {
+      attach(kit.part('fish-pec', () => CreateSphere('fp', { diameter: 1, segments: 8 }, scene), kit.membrane), pelvis, [sx * girth * 0.4, -girth * 0.2, torsoLen * 0.18], [girth * 0.7, girth * 0.05, girth * 0.35], [0, sx * 0.5, sx * -0.4]);
+      attach(kit.part('eye', () => CreateSphere('e', { diameter: 1, segments: 8 }, scene), kit.dark), pelvis, [sx * girth * 0.28, girth * 0.12, torsoLen * 0.4], [girth * 0.12, girth * 0.12, girth * 0.12]);
+    }
+    const head = node('head', pelvis, [0, 0, torsoLen * 0.45]);
+    const tail: TransformNode[] = [];
+    let parent: TransformNode = node('tail-base', pelvis, [0, 0, -torsoLen * 0.45]);
+    for (let i = 0; i < 3; i++) {
+      const seg = node(`tail-${i}`, parent, [0, 0, i === 0 ? 0 : -L * 0.08]);
+      const d = girth * 0.5 * (1 - i / 3) + 0.01;
+      attach(kit.part(`fish-tail-${i}`, () => CreateSphere('ft', { diameter: 1, segments: 8 }, scene), kit.skin), seg, [0, 0, -L * 0.04], [d * 0.6, d, L * 0.1]);
+      tail.push(seg);
+      parent = seg;
+    }
+    attach(kit.part('fish-fluke', () => CreateSphere('ff', { diameter: 1, segments: 8 }, scene), kit.membrane), parent, [0, 0, -L * 0.1], [girth * 0.06, girth * 1.1, L * 0.12]);
+    return { pelvis, neck: [], head, jaw: null, tail, legs: [], wings: [], arms: [], pitch: 0, hipHeight: 0, torsoLen, girth, meshes };
   }
 
   private makeAnimal(kit: Kit, herd: Herd): Animal {
@@ -392,8 +554,8 @@ export class Fauna {
       spec, body, root, herd, offset,
       x: herd.x + offset[0], z: herd.z + offset[1], heading: this.rnd() * 6.28, speed: 0, phase: this.rnd(),
       state: spec.diet === 'grazer' ? 'graze' : 'walk', timer: 3 + 10 * this.rnd(), other: null,
-      altitude: spec.plan === 'flyer' ? 25 + 30 * this.rnd() : 0, hunger: this.rnd(), visible: true,
-      move: spec.plan !== 'flyer' && spec.length > 1.6 ? this.o.addBody(body.girth * 0.5 * scale, (body.hipHeight + body.girth) * 0.5 * scale) : null,
+      altitude: spec.plan === 'flyer' ? 25 + 30 * this.rnd() : spec.plan === 'swimmer' ? -(0.4 + this.rnd() * 1.2) : 0, hunger: this.rnd(), visible: true,
+      move: spec.plan !== 'flyer' && spec.plan !== 'swimmer' && spec.length > 1.6 ? this.o.addBody(body.girth * 0.5 * scale, (body.hipHeight + body.girth) * 0.5 * scale) : null,
     };
     return animal;
   }
@@ -418,13 +580,14 @@ export class Fauna {
       const d = Math.hypot(h.tx - h.x, h.tz - h.z);
       if (d < 2 || h.wait < -40) {
         if (h.wait <= 0) {
-          const p = this.landPoint(10, PATCH_HALF * 0.85) ?? [h.x, h.z];
+          if (h.spec.plan === 'biped') continue;
+          const p = (h.spec.plan === 'swimmer' ? this.waterPoint(10, PATCH_HALF * 0.85) : this.landPoint(10, PATCH_HALF * 0.85)) ?? [h.x, h.z];
           const k = h.spec.diet === 'hunter' ? 1 : 0.35;
           h.tx = h.x + (p[0] - h.x) * k;
           h.tz = h.z + (p[1] - h.z) * k;
           h.wait = 8 + 20 * this.rnd();
         }
-      } else if (!this.night) {
+      } else if (!this.night && h.spec.plan !== 'biped') {
         const v = 0.6 * Math.sqrt(0.25 * this.g * Math.max(0.2, h.spec.length * 0.22));
         h.x += ((h.tx - h.x) / d) * v * dt;
         h.z += ((h.tz - h.z) / d) * v * dt;
@@ -435,6 +598,8 @@ export class Fauna {
   }
 
   private think(a: Animal, dt: number, observers: readonly Observer[]) {
+    if (a.spec.plan === 'biped') return this.thinkPerson(a, dt, observers);
+    if (a.spec.plan === 'swimmer') return this.thinkSwimmer(a, dt, observers);
     const spec = a.spec;
     const flyer = spec.plan === 'flyer';
     a.timer -= dt;
@@ -573,6 +738,112 @@ export class Fauna {
     } else a.heading += 2 * dt;
   }
 
+  /**
+   * People go about their day around the camp: walking between places, working, gathering at the
+   * fire at night. A rover nearby makes them stop and look; up close they step back, and some wave.
+   * (Behaviour is FICTIONAL.)
+   */
+  private thinkPerson(a: Animal, dt: number, observers: readonly Observer[]) {
+    const camp = this.o.camp;
+    if (!camp) return;
+    a.timer -= dt;
+    const sp = { walk: Math.min(1.6, Math.sqrt(0.25 * this.g * a.body.hipHeight) * 1.1) };
+    let tx = camp.x + a.offset[0], tz = camp.z + a.offset[1];
+    let want = sp.walk;
+    let near: { x: number; z: number; d: number } | null = null;
+    for (const o of observers) {
+      const d = Math.hypot(a.x - o.x, a.z - o.z);
+      if (d < 26 && (!near || d < near.d)) near = { x: o.x, z: o.z, d };
+    }
+    if (this.night) {
+      // Sit by the fire (or at home) through the night.
+      const f = camp.fire ?? camp;
+      const ang = a.phase * 6.28;
+      tx = f.x + Math.cos(ang) * (3 + a.phase * 2);
+      tz = f.z + Math.sin(ang) * (3 + a.phase * 2);
+      if (Math.hypot(tx - a.x, tz - a.z) < 0.8) {
+        a.state = 'rest';
+        want = 0;
+        a.heading = this.turn(a.heading, Math.atan2(f.x - a.x, f.z - a.z), dt * 2);
+      } else a.state = 'walk';
+    } else if (near) {
+      a.heading = this.turn(a.heading, Math.atan2(near.x - a.x, near.z - a.z), dt * 3);
+      if (near.d < 7) {
+        // Too close: back away while watching.
+        tx = a.x + ((a.x - near.x) / (near.d || 1)) * 4;
+        tz = a.z + ((a.z - near.z) / (near.d || 1)) * 4;
+        a.state = 'alert';
+      } else {
+        tx = a.x;
+        tz = a.z;
+        want = 0;
+        if (a.state !== 'wave' && a.state !== 'alert') a.state = a.phase > 0.55 ? 'wave' : 'alert';
+      }
+    } else {
+      if (a.state === 'alert' || a.state === 'wave' || a.state === 'rest') a.state = 'walk';
+      if (a.timer < 0) {
+        a.state = a.state === 'work' ? 'walk' : 'work';
+        a.timer = a.state === 'work' ? 6 + 16 * this.rnd() : 5 + 8 * this.rnd();
+        if (a.state === 'walk') {
+          const t = this.rnd() * 6.28, r = 4 + this.rnd() * camp.radius;
+          a.offset = [Math.cos(t) * r, Math.sin(t) * r];
+        }
+      }
+      if (a.state === 'work') {
+        tx = a.x;
+        tz = a.z;
+        want = 0;
+      }
+    }
+    this.steer(a, tx, tz, want, sp.walk, dt);
+  }
+
+  /** Sea animals school and cruise below the surface; they dart away from a rover in the water. */
+  private thinkSwimmer(a: Animal, dt: number, observers: readonly Observer[]) {
+    a.timer -= dt;
+    const v = Math.min(6, 0.6 + Math.sqrt(a.spec.length) * 1.2);
+    let tx = a.herd.x + a.offset[0], tz = a.herd.z + a.offset[1];
+    let want = v * 0.5;
+    for (const o of observers) {
+      const d = Math.hypot(a.x - o.x, a.z - o.z);
+      if (d < 10) {
+        tx = a.x + ((a.x - o.x) / (d || 1)) * 15;
+        tz = a.z + ((a.z - o.z) / (d || 1)) * 15;
+        want = v * 1.6;
+      }
+    }
+    if (a.timer < 0) {
+      a.timer = 4 + 6 * this.rnd();
+      const t = this.rnd() * 6.28, r = Math.max(2, a.spec.length * 3);
+      a.offset = [Math.cos(t) * r, Math.sin(t) * r];
+    }
+    const dx = tx - a.x, dz = tz - a.z;
+    const dist = Math.hypot(dx, dz);
+    a.speed += ((dist > 0.5 ? want : 0) - a.speed) * Math.min(1, dt * 2);
+    if (dist > 0.2) a.heading = this.turn(a.heading, Math.atan2(dx, dz), dt * 2.5);
+    const nx = a.x + Math.sin(a.heading) * a.speed * dt;
+    const nz = a.z + Math.cos(a.heading) * a.speed * dt;
+    if (this.isWater(nx, nz, 0.5)) {
+      a.x = nx;
+      a.z = nz;
+    } else a.heading += 2.5 * dt;
+  }
+
+  private steer(a: Animal, tx: number, tz: number, want: number, walk: number, dt: number) {
+    const dx = tx - a.x, dz = tz - a.z;
+    const dist = Math.hypot(dx, dz);
+    const target = dist > 0.4 ? Math.min(want, dist * 1.5) : 0;
+    a.speed += (target - a.speed) * Math.min(1, dt * 3);
+    if (dist > 0.2 && a.speed > 0.05) a.heading = this.turn(a.heading, Math.atan2(dx, dz), dt * 3);
+    const nx = a.x + Math.sin(a.heading) * a.speed * dt;
+    const nz = a.z + Math.cos(a.heading) * a.speed * dt;
+    if (this.isLand(nx, nz, 2) && !this.blocked(nx, nz, 0.3)) {
+      a.x = nx;
+      a.z = nz;
+    } else a.heading += 2 * dt;
+    void walk;
+  }
+
   private turn(from: number, to: number, k: number) {
     const diff = Math.atan2(Math.sin(to - from), Math.cos(to - from));
     return from + diff * Math.min(1, k);
@@ -605,6 +876,8 @@ export class Fauna {
     }
     a.move?.(a.x, ground + (b.hipHeight + b.girth * 0.5) * a.root.scaling.y, a.z);
     if (!a.visible) return;
+    if (spec.plan === 'biped') return this.posePerson(a, dt, ground);
+    if (spec.plan === 'swimmer') return this.poseSwimmer(a, dt);
     const flyer = spec.plan === 'flyer';
     a.root.position.set(a.x, ground + a.altitude, a.z);
     a.root.rotation.y = flyer ? Math.atan2(-Math.sin(a.heading + a.phase * 6.28), Math.cos(a.heading + a.phase * 6.28)) : a.heading;
@@ -658,6 +931,7 @@ export class Fauna {
       leg.knee.rotation.x = 1.9;
     }
     b.pelvis.rotation.z = a.state === 'down' ? 1.3 : 0;
+    b.pelvis.rotation.x = b.pitch;
     // Head and neck: down to the ground to graze or feed, up when alert, level when travelling.
     const big = spec.mass > 3000 && spec.diet === 'grazer';
     // Total bend along the neck, shared between its segments, so the head reaches the ground to graze.
@@ -673,6 +947,75 @@ export class Fauna {
       s.rotation.y = Math.sin(t * (running ? 4 : 1.5) + i * 0.7 + a.offset[0]) * (running ? 0.12 : 0.2);
       s.rotation.x = running ? 0.05 : -0.08;
     });
+  }
+
+  private posePerson(a: Animal, dt: number, ground: number) {
+    const b = a.body;
+    a.root.position.set(a.x, ground, a.z);
+    a.root.rotation.y = a.heading;
+    a.root.rotation.x = 0;
+    const t = performance.now() / 1000;
+    const stride = b.hipHeight * 1.4;
+    a.phase = (a.phase + (a.speed * dt) / stride) % 1;
+    const moving = a.speed > 0.08;
+    const ph = a.phase * Math.PI * 2;
+    const swing = moving ? Math.min(0.55, 0.25 + a.speed * 0.2) : 0;
+    const sitting = a.state === 'rest';
+    const working = a.state === 'work';
+    b.legs.forEach((leg) => {
+      const p = ph + (leg.side < 0 ? 0 : Math.PI);
+      if (sitting) {
+        leg.hip.rotation.x = -1.45;
+        leg.knee.rotation.x = 1.5;
+      } else if (working) {
+        leg.hip.rotation.x = -0.9;
+        leg.knee.rotation.x = 1.6;
+      } else {
+        leg.hip.rotation.x = Math.sin(p) * swing;
+        leg.knee.rotation.x = moving ? Math.max(0, Math.sin(p + Math.PI / 2)) * swing * 1.5 : 0;
+      }
+    });
+    const crouch = sitting ? b.hipHeight * 0.68 : working ? b.hipHeight * 0.42 : 0;
+    const bob = moving ? Math.abs(Math.sin(ph)) * b.hipHeight * 0.04 : Math.sin(t * 1.3 + a.offset[0]) * 0.004;
+    b.pelvis.position.y += (b.hipHeight - crouch + bob - b.pelvis.position.y) * Math.min(1, dt * 6);
+    b.arms.forEach((arm) => {
+      const p = ph + (arm.side < 0 ? Math.PI : 0);
+      if (a.state === 'wave' && arm.side === -1) {
+        arm.shoulder.rotation.z = -2.6;
+        arm.elbow.rotation.z = -0.4 + Math.sin(t * 7) * 0.45;
+        arm.shoulder.rotation.x = 0;
+      } else if (working) {
+        // Hands busy in front: shaping a tool, tending a fire or a crop.
+        arm.shoulder.rotation.x = -0.9 + Math.sin(t * 3 + arm.side) * 0.25;
+        arm.elbow.rotation.x = -0.8;
+        arm.shoulder.rotation.z = arm.side * 0.15;
+        arm.elbow.rotation.z = 0;
+      } else {
+        arm.shoulder.rotation.x = moving ? Math.sin(p) * swing * 0.8 : 0;
+        arm.elbow.rotation.x = moving ? -0.3 : -0.1;
+        arm.shoulder.rotation.z = arm.side * 0.08;
+        arm.elbow.rotation.z = 0;
+      }
+    });
+    if (b.neck[0]) b.neck[0].rotation.x = working ? 0.5 : a.state === 'alert' ? -0.1 : 0;
+    b.head.rotation.y = a.state === 'alert' || a.state === 'wave' ? 0 : Math.sin(t * 0.4 + a.offset[1]) * 0.3;
+  }
+
+  private poseSwimmer(a: Animal, dt: number) {
+    const b = a.body;
+    const level = this.site.liquidLevel ?? 0;
+    const t = performance.now() / 1000;
+    // Large swimmers rise to breathe now and then, so their backs break the surface.
+    const big = a.spec.length > 1.5;
+    const surfacing = big ? Math.max(0, Math.sin(t * 0.25 + a.offset[0] * 3)) ** 8 : 0;
+    const floor = this.site.height(a.x, a.z) + b.girth;
+    const y = Math.max(floor, level + a.altitude * (1 - surfacing) + surfacing * b.girth * 0.2);
+    a.root.position.set(a.x, y, a.z);
+    a.root.rotation.y = a.heading;
+    a.root.rotation.x = -surfacing * 0.15;
+    a.phase = (a.phase + dt * (1 + a.speed) / Math.max(0.3, a.spec.length)) % 1;
+    b.tail.forEach((s, i) => (s.rotation.y = Math.sin(a.phase * Math.PI * 2 - i * 0.8) * (0.25 + i * 0.12)));
+    b.pelvis.rotation.y = Math.sin(a.phase * Math.PI * 2 + 1) * 0.06;
   }
 
   /** The closest animal within `range` metres of a point. */

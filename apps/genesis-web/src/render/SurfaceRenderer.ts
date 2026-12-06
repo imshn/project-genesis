@@ -369,6 +369,7 @@ export class SurfaceRenderer {
         obstacles,
         addTrunk: (x, y, z, r, h) => void this.world.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y + h / 2, z)),
         addShadow: (m) => this.shadows?.addShadowCaster(m),
+        addCollider: (x, y, z, hx, hy, hz) => void this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z)),
         addBody: (r, hh) => {
           const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -400, 0));
           this.world.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, hh - r), r), b);
