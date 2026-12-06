@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withLife } from '../state/worlds.ts';
 import { formatNumber, quantity, type Quantity } from '@genesis/core';
 import { createLandingSite, moleFractions, siteEnvironment, volatilePhase, VOLATILES, type LandingSite, type SampleSite, type SiteEnvironment } from '@genesis/adventure';
 import { audio } from '../audio/AudioEngine.ts';
@@ -31,7 +32,12 @@ export function SurfaceView() {
   const config = useGenesis((s) => s.config);
   const set = useGenesis((s) => s.set);
   const seed = String(config?.seed ?? 'genesis');
-  const site = useMemo(() => (system && index != null ? createLandingSite(system, index, seed) : null), [system, index, seed]);
+  const site = useMemo(() => {
+    if (!system || index == null) return null;
+    // Land on the world as it looks now: with plant colour once a biosphere survives there.
+    const living = { ...system, planets: system.planets.map((p, i) => (i === index ? withLife(p, system.star) : p)) };
+    return createLandingSite(living, index, seed);
+  }, [system, index, seed]);
   const [notes, setNotes] = useState<Discovery[]>([]);
   const [nearest, setNearest] = useState<SampleSite | null>(null);
   const [scanned, setScanned] = useState<SampleSite | null>(null);

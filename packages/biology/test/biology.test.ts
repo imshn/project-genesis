@@ -84,3 +84,15 @@ describe('ecosystem', () => {
     expect(living).toBe(e.organisms.length);
   });
 });
+
+import { vegetationColor } from '../src/index.ts';
+describe('plant colours (Kiang et al. 2007)', () => {
+  it('green under the Sun, dark under M dwarfs, warm under F stars', () => {
+    const sun = vegetationColor(5800);
+    expect(sun[1]).toBeGreaterThan(sun[0]);
+    const m = vegetationColor(3000);
+    expect(Math.max(...m)).toBeLessThan(0.15);
+    const f = vegetationColor(7000);
+    expect(f[0]).toBeGreaterThan(f[2]);
+  });
+});

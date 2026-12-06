@@ -85,11 +85,19 @@ describe('campaign progress', () => {
 
   it('completes the campaign when every objective is met', () => {
     const log: CampaignEvent[] = [visit('A'), ...['b', 'c', 'd', 'e', 'f'].map((p) => survey('A', `A ${p}`)), land('A', 'A b', facts({ inHabitableZone: true }), 'liquid'),
-      ...[1, 2, 3, 4, 5].map((n) => sample(n)), assess('A', 'A b', ['warm-ponds']), assess('B', 'B b', ['vents']), bio({ ticks: 1000, livingSpecies: 5, totalSpecies: 5, predators: true })];
+      ...[1, 2, 3, 4, 5].map((n) => sample(n)), assess('A', 'A b', ['warm-ponds']), assess('B', 'B b', ['vents']),
+      { type: 'terraformed', id: eventId.terraformed('A', 'A c'), universeSeed: U, at: at(), system: 'A', planet: 'A c', tSurface: 290, hypothesesMet: ['warm-ponds'], stable: true }, bio({ ticks: 1000, livingSpecies: 5, totalSpecies: 5, predators: true })];
     const s = campaignState(log);
     expect(s.complete).toBe(true);
     expect(s.current).toBeNull();
     expect(s.score).toBeGreaterThanOrEqual(1500);
+  });
+
+  it('an unstable terraforming does not count for Worldsmith', () => {
+    const ev: CampaignEvent = { type: 'terraformed', id: eventId.terraformed('A', 'A c'), universeSeed: U, at: at(), system: 'A', planet: 'A c', tSurface: 290, hypothesesMet: ['warm-ponds'], stable: false };
+    const s = campaignState([ev]);
+    expect(s.objectives.find((o) => o.objective.id === 'worldsmith')!.done).toBe(false);
+    expect(s.theories.find((t) => t.theory.id === 'terraforming')!.unlocked).toBe(true);
   });
 
   it('has unique ids and a citation for every theory', () => {

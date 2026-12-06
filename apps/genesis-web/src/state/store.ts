@@ -42,6 +42,8 @@ interface GenesisState {
   selectedGalaxy: string | null;
   galaxyDetail: GalaxyDetail | null;
   system: PlanetarySystem | null;
+  /** The system exactly as generated, before any terraforming the player applied. */
+  baseSystem: PlanetarySystem | null;
   selectedPlanet: number | null;
   /** Years of system time per real second in the system view. */
   systemSpeed: number;
@@ -79,6 +81,7 @@ export const useGenesis = create<GenesisState>((set) => ({
   selectedGalaxy: null,
   galaxyDetail: null,
   system: null,
+  baseSystem: null,
   selectedPlanet: null,
   systemSpeed: 0.1,
   quality: { pointSize: 0.6, brightness: 1, hardwareScaling: 1, preferWebGPU: true, showBox: true, showGalaxies: true },

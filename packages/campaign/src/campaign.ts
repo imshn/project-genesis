@@ -23,12 +23,14 @@ export interface CampaignStats {
   sparkSystems: Set<string>;
   biospheres: Map<string, Biosphere>;
   labTools: Set<string>;
+  /** Planet key → result of the latest terraforming. */
+  terraformed: Map<string, { hypothesesMet: string[]; stable: boolean }>;
 }
 
 export function computeStats(events: readonly CampaignEvent[]): CampaignStats {
   const s: CampaignStats = {
     systems: new Set(), surveyed: new Map(), landed: new Map(), samples: 0, elements: new Set(),
-    assessed: new Map(), sparkSystems: new Set(), biospheres: new Map(), labTools: new Set(),
+    assessed: new Map(), sparkSystems: new Set(), biospheres: new Map(), labTools: new Set(), terraformed: new Map(),
   };
   const seen = new Set<string>();
   for (const e of events) {
@@ -71,6 +73,9 @@ export function computeStats(events: readonly CampaignEvent[]): CampaignStats {
       }
       case 'lab-used':
         s.labTools.add(e.tool);
+        break;
+      case 'terraformed':
+        s.terraformed.set(key, { hypothesesMet: e.hypothesesMet, stable: e.stable });
         break;
     }
     seen.add(e.id);
@@ -133,6 +138,11 @@ export const OBJECTIVES: readonly Objective[] = [
     id: 'spark', chapter: 4, title: 'A spark', goal: 'Find a world where an origin-of-life hypothesis has every condition it needs.', bonus: 120, target: 1,
     hint: 'Press "Could life start here?" on a planet to check the hypotheses.',
     progress: (s) => Math.min(1, [...s.assessed.values()].filter((h) => h.length > 0).length),
+  },
+  {
+    id: 'worldsmith', chapter: 4, title: 'Worldsmith', goal: 'Terraform a planet until an origin-of-life hypothesis has every condition it needs, with a climate that lasts.', bonus: 160, target: 1,
+    hint: 'Pick a rocky world that already meets at least one condition, then press Terraform. Greenhouse gas warms it, dust darkens it, comets bring water.',
+    progress: (s) => Math.min(1, [...s.terraformed.values()].filter((t) => t.stable && t.hypothesesMet.length > 0).length),
   },
   {
     id: 'living-world', chapter: 4, title: 'A living world', goal: 'Seed life that survives 1,000 time steps.', bonus: 150, target: 1000,
@@ -211,6 +221,22 @@ export const THEORIES: readonly Theory[] = [
       'Nobody knows how life started. Leading ideas include warm little ponds that dry and re-wet to build RNA, hydrothermal vents whose chemical gradients power early metabolism, and freezing brines that concentrate molecules between ice crystals. Each needs different conditions.',
     citation: 'Pearce et al. (2017), PNAS 114, 11327; Lane & Martin (2012), Cell 151, 1406; Attwater et al. (2013), Nature Chemistry 5, 1011.',
     unlocked: (s) => s.assessed.size >= 3,
+  },
+  {
+    id: 'terraforming', title: 'Engineering a climate',
+    unlock: 'Terraform a planet.',
+    summary:
+      'A planet’s temperature is a balance between the starlight it absorbs and the heat it radiates. Greenhouse gases trap outgoing infrared, dark surfaces absorb more light, and mirrors or sunshades change how much arrives. A thin atmosphere on a small, strongly lit world leaks away to space, so some changes would need endless resupply.',
+    citation: 'McKay, Toon & Kasting (1991), Nature 352, 489; Zahnle & Catling (2017), ApJ 843, 122; Kopparapu et al. (2013), ApJ 765, 131.',
+    unlocked: (s) => s.terraformed.size >= 1,
+  },
+  {
+    id: 'alien-plants', title: 'The colour of alien plants',
+    unlock: 'Keep a biosphere alive for 200 time steps, so plants spread over its land.',
+    summary:
+      'Plants tune their pigments to the light they get. Under a star hotter than the Sun they might absorb blue and look golden; under the Sun they reflect green; under cool red dwarfs they may soak up every photon and look almost black. These are predictions: no alien plant has been seen.',
+    citation: 'Kiang et al. (2007), Astrobiology 7, 252.',
+    unlocked: (s) => max(s.biospheres.values(), (b) => b.ticks) >= 200,
   },
   {
     id: 'metabolism', title: 'The pace of life',

@@ -97,7 +97,7 @@ export function terrainDetail(scene: Scene, seed: number, roughness: number) {
 }
 
 /** Star field drawn once into an equirectangular texture for the night sky. */
-export function starTexture(scene: Scene, count: number, seed: number) {
+export function starTexture(scene: Scene, count: number, seed: number, nebula = 0) {
   const W = 2048, H = 1024;
   const t = new DynamicTexture('sky-stars', { width: W, height: H }, scene, true);
   const ctx = t.getContext() as CanvasRenderingContext2D;
@@ -113,7 +113,36 @@ export function starTexture(scene: Scene, count: number, seed: number) {
   ctx.rotate(0.45);
   ctx.fillStyle = band;
   ctx.fillRect(-W, -H * 0.2, W * 2, H * 0.4);
+  // Dust lanes and star clouds along the band.
+  for (let i = 0; i < 260; i++) {
+    const u = hash(i, 11, seed) * 2 - 0.5, v = (hash(i, 12, seed) - 0.5) * 0.22;
+    const x = u * W, y = H / 2 + v * H + Math.tan(0.45) * (x - W / 2);
+    const r = 20 + 70 * hash(i, 13, seed);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const dark = hash(i, 14, seed) < 0.35;
+    g.addColorStop(0, dark ? 'rgba(0,0,0,0.35)' : 'rgba(200,200,230,0.05)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
   ctx.restore();
+  if (nebula > 0) {
+    // The birth cloud of a young system: glowing hydrogen (H-alpha, 656 nm, pink-red) lit by hot
+    // young stars, and bluish reflection nebulosity where dust scatters starlight.
+    const cx = W * (0.2 + 0.6 * hash(1, 21, seed)), cy = H * (0.35 + 0.3 * hash(2, 21, seed));
+    for (let i = 0; i < 420; i++) {
+      const ang = hash(i, 22, seed) * Math.PI * 2;
+      const rad = Math.pow(hash(i, 23, seed), 0.6) * W * 0.22;
+      const x = cx + Math.cos(ang) * rad * 1.6, y = cy + Math.sin(ang) * rad * 0.7;
+      const r = 25 + 90 * hash(i, 24, seed);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const col = hash(i, 25, seed) < 0.68 ? '235,80,125' : hash(i, 26, seed) < 0.6 ? '90,140,240' : '250,170,120';
+      g.addColorStop(0, `rgba(${col},${(0.05 + 0.07 * hash(i, 27, seed)) * nebula})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  }
   for (let i = 0; i < count; i++) {
     const x = hash(i, 1, seed) * W;
     // Uniform on the sphere: latitude from arcsin.

@@ -225,16 +225,8 @@ export function generateSystem(id: string, seed: string, star: HostStar): Planet
     const inHz = b.a >= hz.inner && b.a <= hz.outer;
     const liquid = !giantLike && atmosphere && tSurface > 273 && tSurface < 373;
     const ocean = liquid ? rng.uniform(0.35, 0.85) : composition === 'icy' ? rng.uniform(0.3, 0.9) : 0;
-    const iceCover = giantLike ? 0 : tSurface < 230 ? 1 : tSurface < 273 ? 0.45 : tSurface < 295 ? 0.15 : 0;
-    const surfaceKind: SurfaceKind =
-      composition === 'gas-giant' ? 'gas-giant'
-      : composition === 'ice-giant' ? 'ice-giant'
-      : tSurface > 700 ? 'lava'
-      : composition === 'icy' ? 'icy'
-      : !atmosphere ? 'airless'
-      : liquid ? 'temperate'
-      : tSurface >= 373 ? 'desert'
-      : 'frozen';
+    const iceCover = giantLike ? 0 : iceCoverAt(tSurface);
+    const surfaceKind = classifySurface(composition, tSurface, atmosphere, liquid);
     const tLock = tidalLockTimeYears(b.m, radius, b.a, M);
     return {
       name: `${star.name} ${letters[i] ?? String(i)}`,
@@ -263,6 +255,23 @@ export function generateSystem(id: string, seed: string, star: HostStar): Planet
   });
 
   return { id, star, disk, habitableZone: hz, planets, belts };
+}
+
+/** Polar ice extent for a surface temperature (FICTIONAL appearance thresholds; Earth ≈ 0.15 at 288 K). */
+export function iceCoverAt(tSurface: number): number {
+  return tSurface < 230 ? 1 : tSurface < 273 ? 0.45 : tSurface < 295 ? 0.15 : 0;
+}
+
+/** Surface archetype from the physical state. */
+export function classifySurface(composition: Composition, tSurface: number, atmosphere: boolean, liquid: boolean): SurfaceKind {
+  return composition === 'gas-giant' ? 'gas-giant'
+    : composition === 'ice-giant' ? 'ice-giant'
+    : tSurface > 700 ? 'lava'
+    : composition === 'icy' ? 'icy'
+    : !atmosphere ? 'airless'
+    : liquid ? 'temperate'
+    : tSurface >= 373 ? 'desert'
+    : 'frozen';
 }
 
 const MODEL = 'planetary.formation';

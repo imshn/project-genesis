@@ -64,6 +64,18 @@ export const campaignEventSchema = z.discriminatedUnion('type', [
     conditionsMet: z.boolean(),
   }),
   z.object({ ...base, type: z.literal('lab-used'), tool: z.string() }),
+  z.object({
+    ...base,
+    type: z.literal('terraformed'),
+    system: z.string(),
+    planet: z.string(),
+    /** Surface temperature after the change, K. */
+    tSurface: z.number(),
+    /** Ids of origin-of-life hypotheses whose conditions are all met after the change. */
+    hypothesesMet: z.array(z.string()),
+    /** Whether the new climate lasts without continual effort. */
+    stable: z.boolean(),
+  }),
 ]);
 export type CampaignEvent = z.infer<typeof campaignEventSchema>;
 export type CampaignEventType = CampaignEvent['type'];
@@ -77,4 +89,5 @@ export const eventId = {
   assessed: (system: string, planet: string) => `assessed:${system}/${planet}`,
   biosphere: (system: string, planet: string) => `biosphere:${system}/${planet}`,
   lab: (tool: string) => `lab:${tool}`,
+  terraformed: (system: string, planet: string) => `terraformed:${system}/${planet}`,
 };

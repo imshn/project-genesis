@@ -12,6 +12,11 @@ export interface SurfaceSpec {
   readonly iceCover: number;
   /** Relief amplitude in metres (used by terrain meshes). */
   readonly reliefMetres: number;
+  /**
+   * Colour of photosynthetic life, or absent for a lifeless world. Set only once a biosphere has
+   * actually survived on the planet, so land is never painted green without a living simulation.
+   */
+  readonly vegetation?: Rgb | null;
 }
 
 export type Rgb = [number, number, number];
@@ -72,19 +77,32 @@ export class PlanetSurface {
       case 'lava':
         return mix([0.22, 0.12, 0.1], [0.08, 0.06, 0.06], h);
       case 'desert':
-        return mix([0.82, 0.62, 0.38], [0.55, 0.35, 0.22], h);
+        return this.living(mix([0.82, 0.62, 0.38], [0.55, 0.35, 0.22], h), x, y, z, lat, h, 0.2);
       case 'temperate': {
-        const veg = Math.max(0, 1 - lat * 1.3) * Math.max(0, 1 - h * 2);
-        return mix(mix([0.55, 0.5, 0.38], [0.2, 0.42, 0.18], veg), [0.6, 0.58, 0.56], Math.max(0, h - 0.5) * 2);
+        // Bare basalt and wet soil until life arrives.
+        const soil = mix([0.42, 0.38, 0.33], [0.3, 0.28, 0.27], this.detail.fbm(x * 6, y * 6, z * 6, 3) * 0.5 + 0.5);
+        return this.living(mix(soil, [0.6, 0.58, 0.56], Math.max(0, h - 0.5) * 2), x, y, z, lat, h, 1);
       }
       case 'frozen':
-        return mix([0.7, 0.72, 0.75], [0.9, 0.92, 0.95], h);
+        return this.living(mix([0.7, 0.72, 0.75], [0.9, 0.92, 0.95], h), x, y, z, lat, h, 0.15);
       case 'icy':
         return mix([0.78, 0.8, 0.82], [0.62, 0.66, 0.72], h);
       default:
         return mix([0.5, 0.48, 0.46], [0.34, 0.32, 0.31], h);
     }
   }
+
+  private living(base: Rgb, x: number, y: number, z: number, lat: number, h: number, strength: number): Rgb {
+    const veg = this.spec.vegetation;
+    if (!veg) return base;
+    return vegetate(base, veg, this.noise.fbm(x * 5 + 7, y * 5, z * 5, 3), lat, h, strength);
+  }
+}
+
+/** Blend in vegetation where land is low, not polar, and patchy; `strength` < 1 for lichen-like cover. */
+function vegetate(base: Rgb, veg: Rgb, patch: number, lat: number, h: number, strength: number): Rgb {
+  const cover = Math.max(0, 1 - lat * 1.3) * Math.max(0, 1 - h * 2) * Math.min(1, Math.max(0, patch * 1.6 + 0.55));
+  return mix(base, veg, cover * strength);
 }
 
 function mix(a: Rgb, b: Rgb, t: number): Rgb {

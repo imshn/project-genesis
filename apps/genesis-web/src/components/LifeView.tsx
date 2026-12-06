@@ -6,6 +6,7 @@ import type { LifeRequest, LifeSnapshot } from '../sim/life.worker.ts';
 import { QuantityRow, KindBadge } from './QuantityRow.tsx';
 import { eventId } from '@genesis/campaign';
 import { track } from '../state/campaign.ts';
+import { useWorlds } from '../state/worlds.ts';
 
 const hueColor = (h: number, l = 60) => `hsl(${Math.round(h * 360)} 75% ${l}%)`;
 
@@ -81,6 +82,8 @@ export function LifeView() {
     b.livingSpecies = Math.max(b.livingSpecies, living.length);
     b.totalSpecies = Math.max(b.totalSpecies, snap.totalSpecies);
     b.predators ||= living.some((s) => s.predation > 0.5 && s.count >= 3);
+    // Once a biosphere has lasted 200 steps with life still present, plants colour the planet's land.
+    if (alive && b.ticks >= 200) useWorlds.getState().markLiving(planet.name);
     const step = Math.floor(b.ticks / 100);
     if (step === b.reported) return;
     b.reported = step;
