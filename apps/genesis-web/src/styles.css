@@ -367,3 +367,4 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .tag-tf { color: #ffcf8a; border-color: rgba(255, 207, 138, 0.5); }
 .tag-life { color: #9be8b4; border-color: rgba(120, 220, 150, 0.5); }
 @media (max-width: 760px) { .tf-body { grid-template-columns: 1fr; } }
+.create.with-art { background: linear-gradient(180deg, rgba(3, 5, 12, 0.55), rgba(3, 5, 12, 0.92) 60%), var(--key-art) center top / cover no-repeat fixed, var(--bg); }

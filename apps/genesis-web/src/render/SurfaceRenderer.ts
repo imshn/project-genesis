@@ -28,6 +28,7 @@ import { scatterRocks } from './surface/rocks.ts';
 import { terrainDetail, tileFbm } from './surface/textures.ts';
 import { blackbodyColor } from './SystemRenderer.ts';
 import { buildRover, ROVER, type RoverModel } from './rover.ts';
+import { attachRoverModel, scatterPlants } from './surface/models.ts';
 
 /** Collider: a capsule 1.9 m tall and 1.5 m wide; its centre sits this far above the ground. */
 const HALF_HEIGHT = 0.95;
@@ -312,6 +313,18 @@ export class SurfaceRenderer {
         m.receiveShadows = true;
       }
     }
+    // Optional generated art (see surface/models.ts); the procedural versions stay if it is missing.
+    void attachRoverModel(scene, this.rover.root, this.rover.root.getChildMeshes(), 2.4, 0).then((ms) => {
+      if (ms && this.shadows) for (const m of ms) this.shadows.addShadowCaster(m);
+    });
+    const vegetation = site.planet.surface.vegetation;
+    if (vegetation)
+      void scatterPlants(scene, site, vegetation, Math.round(profile.rocks * 0.6), site.gravity).then((plant) => {
+        if (plant && this.shadows) {
+          this.shadows.addShadowCaster(plant);
+          plant.receiveShadows = true;
+        }
+      });
     this.weather = new Weather(scene, env, site.gravity, profile.particles, [base[0], base[1], base[2]]);
 
     // Post-processing: filmic tone mapping everywhere; bloom and ambient occlusion on High and Ultra.
