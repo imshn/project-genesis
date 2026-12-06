@@ -251,3 +251,33 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .ph-row.extinct { opacity: 0.5; }
 .life-btn { width: 100%; margin: 0 0 10px; }
 .extinct-banner { margin-bottom: 12px; padding: 10px 14px; border: 1px solid rgba(255, 107, 125, 0.4); background: rgba(255, 107, 125, 0.08); border-radius: 8px; }
+
+/* Find-life campaign */
+.mission-pill { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 10px; max-width: 380px; padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(255, 207, 138, 0.45); backdrop-filter: blur(10px); font-size: 12px; white-space: nowrap; }
+.mission-pill:hover { border-color: var(--accent-2); }
+.mp-chapter { color: var(--accent-2); font-weight: 600; letter-spacing: 0.06em; }
+.mp-title { overflow: hidden; text-overflow: ellipsis; }
+.mp-count { color: var(--muted); }
+.mp-score { color: var(--accent-2); border-left: 1px solid var(--line); padding-left: 10px; }
+.unlock-toasts { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 21; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.unlock { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 260px; padding: 10px 18px; border-radius: 10px; background: var(--panel-solid); border: 1px solid var(--accent-2); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); animation: unlock-in 0.35s ease-out; }
+.unlock span { color: var(--muted); font-size: 12px; }
+.unlock-theory { border-color: var(--statistical); }
+.unlock-rank { border-color: var(--established); }
+@keyframes unlock-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: none; } }
+.mission-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(2, 4, 10, 0.6); display: grid; place-items: center; padding: 24px; }
+.mission-log { width: min(720px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; padding: 0; background: var(--panel-solid); }
+.ml-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 20px 6px; }
+.ml-head h2 { margin-bottom: 6px; }
+.rank { color: var(--accent-2); }
+.ml-body { overflow: auto; padding: 4px 20px 20px; }
+.objective { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; }
+.objective.current { border-color: rgba(255, 207, 138, 0.4); background: rgba(255, 207, 138, 0.05); }
+.objective.done { opacity: 0.7; }
+.objective.done .ob-check { color: var(--established); }
+.ob-check { color: var(--muted); }
+.ob-text span { color: var(--text); }
+.theory { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.theory p { margin: 6px 0 0; line-height: 1.5; }
+.theory.locked strong { color: var(--muted); }
+.note-row.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; color: var(--text); font-weight: 600; }

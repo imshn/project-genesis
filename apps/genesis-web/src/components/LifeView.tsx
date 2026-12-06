@@ -4,6 +4,8 @@ import { prebioticHypotheses, lifePossible } from '@genesis/biology';
 import { useGenesis } from '../state/store.ts';
 import type { LifeRequest, LifeSnapshot } from '../sim/life.worker.ts';
 import { QuantityRow, KindBadge } from './QuantityRow.tsx';
+import { eventId } from '@genesis/campaign';
+import { track } from '../state/campaign.ts';
 
 const hueColor = (h: number, l = 60) => `hsl(${Math.round(h * 360)} 75% ${l}%)`;
 
@@ -15,6 +17,11 @@ export function LifeView() {
   const planet = system && index != null ? system.planets[index] : null;
   const hyps = useMemo(() => (planet && system ? prebioticHypotheses(planet, system.star) : []), [planet, system]);
   const possible = lifePossible(hyps);
+  useEffect(() => {
+    if (!planet || !system) return;
+    const met = hyps.filter((h) => h.conditions.every((c) => c.met)).map((h) => h.id);
+    void track({ type: 'life-assessed', id: eventId.assessed(system.star.name, planet.name), system: system.star.name, planet: planet.name, hypothesesMet: met });
+  }, [hyps]);
   const [seeded, setSeeded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [snap, setSnap] = useState<LifeSnapshot | null>(null);
@@ -60,6 +67,28 @@ export function LifeView() {
   }, [seeded, planet, system, attempt]);
   const snapRef = useRef<LifeSnapshot | null>(null);
   snapRef.current = snap;
+  // Report the best this biosphere has reached, at most every 100 ticks.
+  const best = useRef({ ticks: 0, livingSpecies: 0, totalSpecies: 0, predators: false, reported: -1 });
+  useEffect(() => {
+    best.current = { ticks: 0, livingSpecies: 0, totalSpecies: 0, predators: false, reported: -1 };
+  }, [planet]);
+  useEffect(() => {
+    if (!snap || !planet || !system) return;
+    const b = best.current;
+    const living = snap.species.filter((s) => s.count > 0);
+    const alive = snap.organisms.length > 0;
+    if (alive) b.ticks = Math.max(b.ticks, snap.tick);
+    b.livingSpecies = Math.max(b.livingSpecies, living.length);
+    b.totalSpecies = Math.max(b.totalSpecies, snap.totalSpecies);
+    b.predators ||= living.some((s) => s.predation > 0.5 && s.count >= 3);
+    const step = Math.floor(b.ticks / 100);
+    if (step === b.reported) return;
+    b.reported = step;
+    void track({
+      type: 'biosphere', id: eventId.biosphere(system.star.name, planet.name), system: system.star.name, planet: planet.name,
+      ticks: b.ticks, livingSpecies: b.livingSpecies, totalSpecies: b.totalSpecies, predators: b.predators, conditionsMet: possible,
+    });
+  }, [snap]);
 
   if (!planet || !system) return <div className="loading-system">No planet selected.</div>;
   return (

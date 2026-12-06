@@ -9,6 +9,8 @@ import { simulation } from '../sim/client.ts';
 import { createRenderEngine } from '../render/engine.ts';
 import { SystemRenderer } from '../render/SystemRenderer.ts';
 import { QuantityRow, KindBadge } from './QuantityRow.tsx';
+import { eventId } from '@genesis/campaign';
+import { track, planetFacts } from '../state/campaign.ts';
 
 const COMPOSITION_LABEL: Record<Planet['composition'], string> = {
   rocky: 'Rocky planet',
@@ -33,6 +35,9 @@ const PLANET_LABELS: Record<string, string> = {
 
 export function SystemView() {
   const system = useGenesis((s) => s.system);
+  useEffect(() => {
+    if (system) void track({ type: 'system-visited', id: eventId.system(system.star.name), system: system.star.name });
+  }, [system]);
   return (
     <div className="cosmic">
       {system ? <SystemCanvas system={system} /> : <div className="loading-system">Forming planets…</div>}
@@ -132,6 +137,9 @@ function PlanetDetail({ planet, index }: { planet: Planet; index: number }) {
   const q = planetQuantities(planet);
   const set = useGenesis((s) => s.set);
   const system = useGenesis((s) => s.system)!;
+  useEffect(() => {
+    void track({ type: 'planet-surveyed', id: eventId.survey(system.star.name, planet.name), system: system.star.name, planet: planet.name, facts: planetFacts(planet) });
+  }, [planet, system]);
   return (
     <div data-testid="planet-detail">
       <h3>{planet.name}</h3>

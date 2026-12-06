@@ -50,6 +50,9 @@ importers:
       '@genesis/biology':
         specifier: workspace:*
         version: link:../../packages/biology
+      '@genesis/campaign':
+        specifier: workspace:*
+        version: link:../../packages/campaign
       '@genesis/chemistry':
         specifier: workspace:*
         version: link:../../packages/chemistry
@@ -153,6 +156,16 @@ importers:
       '@genesis/planetary':
         specifier: workspace:*
         version: link:../planetary
+
+  packages/campaign:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
 
   packages/chemistry:
     dependencies:

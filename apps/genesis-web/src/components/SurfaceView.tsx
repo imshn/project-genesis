@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatNumber, quantity, type Quantity } from '@genesis/core';
-import { createLandingSite, moleFractions, type LandingSite, type SampleSite } from '@genesis/adventure';
+import { createLandingSite, moleFractions, volatilePhase, VOLATILES, type LandingSite, type SampleSite } from '@genesis/adventure';
+import { eventId } from '@genesis/campaign';
+import { track, planetFacts } from '../state/campaign.ts';
 import { element } from '@genesis/chemistry';
 import { createDiscoveryStore, type Discovery } from '@genesis/storage';
 import { useGenesis } from '../state/store.ts';
@@ -42,6 +44,8 @@ export function SurfaceView() {
   // Log the landing itself as a discovery.
   useEffect(() => {
     if (!site || !system) return;
+    const water = volatilePhase(VOLATILES.find((v) => v.formula === 'H2O')!, site.planet.tSurface);
+    void track({ type: 'landed', id: eventId.landed(system.star.name, site.planet.name), system: system.star.name, planet: site.planet.name, facts: planetFacts(site.planet), water });
     void (async () => {
       const existing = await discoveries.list(seed);
       if (!existing.some((d) => d.id === `landing:${site.id}`)) {
@@ -65,6 +69,7 @@ export function SurfaceView() {
       title: `${s.kind === 'ice' ? 'Ice' : s.kind === 'regolith' ? 'Regolith' : 'Rock'} sample`, foundAt: new Date().toISOString(),
       readings: top.map(([k, f]) => ({ label: k === 'H2O' ? 'water ice' : element(k).name, value: f * 100, unit: `mass % (${formatNumber(mol[k] * 100, 3)} mol %)`, kind: 'statistical' })),
     });
+    void track({ type: 'sample-collected', id: eventId.sample(s.id), system: system.star.name, planet: site.planet.name, sampleKind: s.kind, contents: Object.entries(s.composition).filter(([, f]) => f > 0).map(([k]) => k) });
     renderer.current?.remove(s.id);
     setScanned(s);
     await refresh();

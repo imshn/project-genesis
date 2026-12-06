@@ -16,6 +16,7 @@
     "@genesis/adventure": "workspace:*",
     "@genesis/astrophysics": "workspace:*",
     "@genesis/biology": "workspace:*",
+    "@genesis/campaign": "workspace:*",
     "@genesis/chemistry": "workspace:*",
     "@genesis/core": "workspace:*",
     "@genesis/cosmology": "workspace:*",
