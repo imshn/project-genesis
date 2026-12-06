@@ -15,12 +15,13 @@ import type { LandingSite } from '@genesis/adventure';
 export const MODEL_FILES = { rover: 'models/rover.glb', plant: 'models/alien-plant.glb' } as const;
 
 /** Yaw that turns each model's own front to +Z, the rover's driving direction. */
-const ROVER_YAW = 0;
+const ROVER_YAW = -Math.PI / 2;
 
 async function load(scene: Scene, file: string): Promise<AbstractMesh[] | null> {
   try {
     const head = await fetch(file, { method: 'HEAD' });
-    if (!head.ok || !(head.headers.get('content-type') ?? '').match(/gltf|octet|model/)) return null;
+    // SPA hosts answer unknown paths with index.html, so an HTML reply means the file is absent.
+    if (!head.ok || (head.headers.get('content-type') ?? '').startsWith('text/html')) return null;
     await import('@babylonjs/loaders/glTF/2.0');
     const { ImportMeshAsync } = await import('@babylonjs/core/Loading/sceneLoader');
     const res = await ImportMeshAsync(file, scene);

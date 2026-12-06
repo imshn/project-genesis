@@ -213,7 +213,7 @@ function useKeyArt(): string | null {
   useEffect(() => {
     const file = 'art/key-art.webp';
     fetch(file, { method: 'HEAD' })
-      .then((r) => r.ok && (r.headers.get('content-type') ?? '').startsWith('image') && setArt(file))
+      .then((r) => r.ok && (r.headers.get('content-type') ?? '').startsWith('image') && setArt(new URL(file, document.baseURI).href))
       .catch(() => {});
   }, []);
   return art;

@@ -93,3 +93,4 @@ export function systemWithLife(system: PlanetarySystem, worlds = useWorlds.getSt
 export function isLiving(planetName: string, worlds = useWorlds.getState().worlds): boolean {
   return !!worlds[worldKey(planetName)]?.living;
 }
+(globalThis as unknown as { genesisWorlds?: typeof useWorlds }).genesisWorlds = useWorlds;

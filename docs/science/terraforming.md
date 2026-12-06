@@ -38,3 +38,7 @@ Each galaxy marker is drawn as a spiral or an elliptical. The fraction of ellipt
 ## Young-system nebulae
 
 A system whose gas disk is still present, or whose star is younger than 50 Myr, shows its birth nebula in the sky. It glows pink-red from H-alpha emission and blue from reflection off dust. Older systems show only their galaxy's band of stars.
+
+## Generated art (Higgsfield, one pass)
+
+`apps/genesis-web/public/models/rover.glb` (an original rover design, about 20k triangles) and `alien-plant.glb` (about 5k triangles, uncoloured so the game tints it with the predicted pigment colour) were generated with Meshy 7 image-to-3D from original concept images. The title artwork `public/art/key-art.webp` came from the same pass. Textures were re-encoded to 1024 px (rover) and 512 px (plant) JPEG with `scripts/shrink_glb.py`. All of these are decoration: no simulated quantity depends on them, and the game falls back to procedural visuals if they are missing.
