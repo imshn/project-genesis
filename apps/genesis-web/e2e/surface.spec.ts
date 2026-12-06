@@ -83,6 +83,22 @@ test('land, drive the rover to a sample, collect it and hop', async ({ page }) =
   await page.screenshot({ path: 'test-results/07c-mast-camera.png' });
   expect(await page.evaluate(() => (window as unknown as { genesisSurface: { telemetry(): { mode: string } } }).genesisSurface.telemetry().mode)).toBe('mast');
   await page.keyboard.press('KeyV');
+  // Step out and walk on foot, then climb back in.
+  type Tele = { telemetry(): { explorer: string; foot: { x: number; z: number; grounded: boolean } } };
+  await page.waitForTimeout(500);
+  await page.keyboard.press('KeyF');
+  await expect(page.getByTestId('visor')).toBeVisible();
+  await expect(page.getByTestId('foot-hint')).toBeVisible();
+  const start = await page.evaluate(() => (window as unknown as { genesisSurface: Tele }).genesisSurface.telemetry().foot);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyW');
+  const end = await page.evaluate(() => (window as unknown as { genesisSurface: Tele }).genesisSurface.telemetry().foot);
+  expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(0.3);
+  await page.screenshot({ path: 'test-results/07d-on-foot.png' });
+  await page.keyboard.press('KeyF');
+  await expect(page.getByTestId('visor')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { genesisSurface: Tele }).genesisSurface.telemetry().explorer)).toBe('rover');
   await page.getByTestId('leave-surface').click();
   await expect(page.getByTestId('system-panel')).toBeVisible();
 });

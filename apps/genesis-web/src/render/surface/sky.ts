@@ -24,7 +24,7 @@ const smooth = (a: number, b: number, x: number) => {
 export class Sky {
   private readonly dome: Mesh;
   private readonly stars: Mesh;
-  private readonly sun: Mesh;
+  readonly sun: Mesh;
   private readonly clouds: Mesh | null;
   private readonly cloudMat: StandardMaterial | null;
   private readonly base: number[];

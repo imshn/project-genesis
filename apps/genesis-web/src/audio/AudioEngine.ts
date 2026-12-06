@@ -26,7 +26,7 @@ export interface PlanetSound {
   water: boolean;
 }
 
-export type Cue = 'click' | 'hover' | 'open' | 'close' | 'discovery' | 'objective' | 'theory' | 'rank' | 'scan' | 'collect' | 'hop' | 'land' | 'whoosh' | 'error';
+export type Cue = 'click' | 'hover' | 'open' | 'close' | 'discovery' | 'objective' | 'theory' | 'rank' | 'scan' | 'collect' | 'hop' | 'land' | 'whoosh' | 'error' | 'step' | 'door';
 
 type Voice = { stop(t?: number): void };
 
@@ -531,6 +531,13 @@ class Engine {
         break;
       case 'error':
         this.blip(220, t, 0.2, 0.08, 'square', 180);
+        break;
+      case 'step':
+        this.burst(t, 0.09, 0.05, 1400, 300, 'pink');
+        break;
+      case 'door':
+        this.burst(t, 0.6, 0.08, 600, 2400);
+        this.blip(180, t + 0.1, 0.3, 0.05, 'triangle', 120);
         break;
     }
   }

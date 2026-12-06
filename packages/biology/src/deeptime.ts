@@ -319,7 +319,9 @@ export function faunaFor(s: DeepTimeState, w: DeepTimeWorld): CreatureSpec[] {
     for (let i = 0; i < 3; i++) n += SYL[Math.floor(rng.next() * SYL.length)];
     return n[0].toUpperCase() + n.slice(1);
   };
-  const lengthOf = (kg: number) => 1.6 * Math.cbrt(kg / 1000); // density ≈ water, elongated body
+  // Nose-to-tail length of an elongated body at the density of water: an elephant (6 t)
+  // comes out near 5.1 m, a 70 t sauropod-sized animal near 11.5 m of body (neck and tail extra).
+  const lengthOf = (kg: number) => 2.8 * Math.cbrt(kg / 1000);
   const count = 3 + Math.floor(rng.next() * 3);
   for (let i = 0; i < count; i++) {
     // Log-uniform between 1 kg and the limit, most species small.

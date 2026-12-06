@@ -87,6 +87,13 @@ export function SettingsMenu() {
                 {GRAPHICS[s.graphics].bloom ? 'on' : 'off'} · {GRAPHICS[s.graphics].rocks} rocks · {GRAPHICS[s.graphics].particles} weather particles · terrain {GRAPHICS[s.graphics].terrainGrid}² cells. Changes
                 apply immediately on a planet surface.
               </p>
+              <label className="set-row">
+                <span>Rover model</span>
+                <select data-testid="rover-model" value={s.roverModel} onChange={(e) => s.update({ roverModel: e.target.value as 'higgsfield' | 'procedural' })}>
+                  <option value="higgsfield">Generated model (Higgsfield)</option>
+                  <option value="procedural">Articulated (spinning wheels, visible suspension)</option>
+                </select>
+              </label>
             </div>
           )}
           {tab === 'audio' && (
@@ -131,6 +138,8 @@ export function SettingsMenu() {
                     ['C', 'Recentre the camera'],
                     ['V', 'Mast camera'],
                     ['Q / E', 'Scan / collect a sample'],
+                    ['F', 'Step out of the rover / climb back in'],
+                    ['Click · Esc', 'On foot: capture the mouse to look / release it'],
                     ['Tab', 'Readings panel'],
                   ].map(([k, v]) => (
                     <tr key={k}>

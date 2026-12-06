@@ -19,13 +19,23 @@ export interface GraphicsProfile {
   renderScale: number;
   /** Background stars on the planet sky. */
   skyStars: number;
+  /** Rock towers, columns and ice blocks on the landing patch. */
+  formations: number;
+  /** Trees, shrubs and grass tufts, relative to High. */
+  vegetation: number;
+  /** Cascaded shadow maps (sharp near the explorer, still present far away). */
+  cascades: boolean;
+  /** Light shafts from the star through air and canopy. */
+  godRays: boolean;
+  /** Distance beyond which animals and small plants are not drawn, m. */
+  drawDistance: number;
 }
 
 export const GRAPHICS: Record<GraphicsPreset, GraphicsProfile> = {
-  low: { shadowMap: 0, softShadows: false, ambientOcclusion: false, bloom: false, terrainGrid: 96, rocks: 120, particles: 300, renderScale: 1.5, skyStars: 800 },
-  medium: { shadowMap: 1024, softShadows: false, ambientOcclusion: false, bloom: false, terrainGrid: 128, rocks: 350, particles: 900, renderScale: 1.25, skyStars: 1600 },
-  high: { shadowMap: 2048, softShadows: true, ambientOcclusion: true, bloom: true, terrainGrid: 192, rocks: 800, particles: 2000, renderScale: 1, skyStars: 3000 },
-  ultra: { shadowMap: 4096, softShadows: true, ambientOcclusion: true, bloom: true, terrainGrid: 256, rocks: 1500, particles: 4000, renderScale: 1, skyStars: 5000 },
+  low: { shadowMap: 0, softShadows: false, ambientOcclusion: false, bloom: false, terrainGrid: 128, rocks: 150, particles: 300, renderScale: 1.5, skyStars: 800, formations: 10, vegetation: 0.35, cascades: false, godRays: false, drawDistance: 140 },
+  medium: { shadowMap: 1024, softShadows: false, ambientOcclusion: false, bloom: false, terrainGrid: 192, rocks: 450, particles: 900, renderScale: 1.25, skyStars: 1600, formations: 22, vegetation: 0.6, cascades: false, godRays: false, drawDistance: 200 },
+  high: { shadowMap: 2048, softShadows: true, ambientOcclusion: true, bloom: true, terrainGrid: 256, rocks: 1000, particles: 2000, renderScale: 1, skyStars: 3000, formations: 40, vegetation: 1, cascades: true, godRays: false, drawDistance: 280 },
+  ultra: { shadowMap: 4096, softShadows: true, ambientOcclusion: true, bloom: true, terrainGrid: 384, rocks: 1800, particles: 4000, renderScale: 1, skyStars: 5000, formations: 60, vegetation: 1.5, cascades: true, godRays: true, drawDistance: 380 },
 };
 
 export interface Settings {
@@ -40,6 +50,8 @@ export interface Settings {
   invertY: boolean;
   /** Show short how-to tips the first time each control matters. */
   tutorials: boolean;
+  /** The generated rover model, or the procedural one with articulated wheels. */
+  roverModel: 'higgsfield' | 'procedural';
 }
 
 const KEY = 'project-genesis-settings-v1';
@@ -47,7 +59,7 @@ const KEY = 'project-genesis-settings-v1';
 export function defaultSettings(): Settings {
   // Pick a sensible start: Medium on small/low-DPR screens, High otherwise.
   const strong = typeof window !== 'undefined' && (navigator.hardwareConcurrency ?? 4) >= 8;
-  return { graphics: strong ? 'high' : 'medium', master: 0.8, music: 0.5, effects: 0.8, ambience: 0.7, muted: false, mouseSensitivity: 1, invertY: false, tutorials: true };
+  return { graphics: strong ? 'high' : 'medium', master: 0.8, music: 0.5, effects: 0.8, ambience: 0.7, muted: false, mouseSensitivity: 1, invertY: false, tutorials: true, roverModel: 'higgsfield' };
 }
 
 function load(): Settings {

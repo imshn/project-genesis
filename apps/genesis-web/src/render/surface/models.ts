@@ -12,19 +12,21 @@ import type { LandingSite } from '@genesis/adventure';
  * concept images and shipped in /models. Everything works without them: the procedural rover is
  * kept, and vegetation is then shown only as terrain colour.
  */
-export const MODEL_FILES = { rover: 'models/rover.glb', plant: 'models/alien-plant.glb' } as const;
+import roverGlb from '../../assets/models/rover.glb?inline';
+import plantGlb from '../../assets/models/alien-plant.glb?inline';
+
+/** Inlined into the bundle as data URLs, because static hosts may refuse to serve .glb files. */
+export const MODEL_FILES = { rover: roverGlb, plant: plantGlb } as const;
 
 /** Yaw that turns each model's own front to +Z, the rover's driving direction. */
 const ROVER_YAW = -Math.PI / 2;
 
 async function load(scene: Scene, file: string): Promise<AbstractMesh[] | null> {
   try {
-    const head = await fetch(file, { method: 'HEAD' });
-    // SPA hosts answer unknown paths with index.html, so an HTML reply means the file is absent.
-    if (!head.ok || (head.headers.get('content-type') ?? '').startsWith('text/html')) return null;
+    if (!file) return null;
     await import('@babylonjs/loaders/glTF/2.0');
     const { ImportMeshAsync } = await import('@babylonjs/core/Loading/sceneLoader');
-    const res = await ImportMeshAsync(file, scene);
+    const res = await ImportMeshAsync(file, scene, { pluginExtension: '.glb' });
     return res.meshes;
   } catch {
     return null;

@@ -8,6 +8,7 @@ const single = !!process.env.SINGLE_BUNDLE;
 export default defineConfig({
   plugins: [react()],
   worker: { format: 'es' },
+  assetsInclude: ['**/*.glb'],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 12000,

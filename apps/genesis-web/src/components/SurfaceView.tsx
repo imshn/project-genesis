@@ -52,6 +52,15 @@ export function SurfaceView() {
   }, [site, seed]);
   const [creatureNear, setCreatureNear] = useState<{ spec: CreatureSpec; distance: number } | null>(null);
   const [creature, setCreature] = useState<CreatureSpec | null>(null);
+  const [onFoot, setOnFoot] = useState(false);
+  const [canBoard, setCanBoard] = useState(false);
+  const [banner, setBanner] = useState<{ title: string; sub: string; kind: 'new' | 'known' | 'sample' | 'miss'; n: number } | null>(null);
+  const flash = (title: string, sub: string, kind: 'new' | 'known' | 'sample' | 'miss') => setBanner((b) => ({ title, sub, kind, n: (b?.n ?? 0) + 1 }));
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setBanner(null), banner.kind === 'miss' ? 1600 : 3200);
+    return () => clearTimeout(t);
+  }, [banner]);
   const [notes, setNotes] = useState<Discovery[]>([]);
   const [nearest, setNearest] = useState<SampleSite | null>(null);
   const [scanned, setScanned] = useState<SampleSite | null>(null);
@@ -63,6 +72,7 @@ export function SurfaceView() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [clock, setClock] = useState({ time: 0.5, weather: 'clear' });
   const graphics = useSettings((s) => s.graphics);
+  const roverModel = useSettings((s) => s.roverModel);
   const env = useMemo(() => (site ? siteEnvironment(site) : null), [site]);
   const landedOnce = useRef(false);
   useEffect(() => {
@@ -91,6 +101,7 @@ export function SurfaceView() {
     const near = setInterval(() => {
       const c = renderer.current?.creatureNear(30) ?? null;
       setCreatureNear((old) => (old?.spec.id === c?.spec.id && Math.abs((old?.distance ?? 0) - (c?.distance ?? 0)) < 1 ? old : c));
+      setCanBoard(renderer.current?.nearRover() ?? false);
     }, 400);
     return () => {
       window.removeEventListener('keydown', onKey);
@@ -124,12 +135,13 @@ export function SurfaceView() {
 
   const scanCreature = async (spec: CreatureSpec) => {
     if (!site || !system) return;
-    audio.cue('scan');
     setCreature(spec);
     setScanned(null);
     setPanel('site');
     setPanelOpen(true);
     const first = useWorlds.getState().markScanned(site.planet.name, spec.id);
+    const role = spec.plan === 'flyer' ? 'flyer' : spec.diet;
+    flash(first ? `New species: ${spec.name}` : spec.name, first ? `${role} · added to your field guide` : `${role} · already in your field guide`, first ? 'new' : 'known');
     if (!first) return;
     audio.cue('discovery');
     void track({ type: 'creature-scanned', id: eventId.creature(system.star.name, site.planet.name, spec.id), system: system.star.name, planet: site.planet.name, species: spec.name, mass: spec.mass });
@@ -187,13 +199,20 @@ export function SurfaceView() {
       renderer.current = r;
       (window as unknown as { genesisSurface?: SurfaceRenderer }).genesisSurface = r;
       r.onNearest = setNearest;
-      r.onScan = () => {
-        const c = r.creatureNear(30);
-        if (c) return void scanCreature(c.spec);
-        if (!r.nearest) return;
-        audio.cue('scan');
-        setScanned(r.nearest);
+      r.onScanned = (t) => {
+        if (t.kind === 'creature') return void scanCreature(t.spec);
+        setScanned(t.sample);
+        setPanel('site');
         setPanelOpen(true);
+        flash(`${t.sample.kind[0].toUpperCase()}${t.sample.kind.slice(1)} sample analysed`, 'Composition in the scanner. Press E to collect it.', 'sample');
+      };
+      r.onScanMiss = () => {
+        audio.cue('error');
+        flash('Nothing in scanner range', 'Get within 30 m of an animal or a few metres of a sample.', 'miss');
+      };
+      r.onExplorer = (e) => {
+        setOnFoot(e === 'foot');
+        if (e === 'foot') setMast(false);
       };
       r.onLanded = () => {
         landedOnce.current = true;
@@ -224,6 +243,7 @@ export function SurfaceView() {
       tip('mast');
       tip('sample');
       tip('weather');
+      tip('foot');
       cleanup = () => {
         window.removeEventListener('resize', onResize);
         r.dispose();
@@ -235,7 +255,7 @@ export function SurfaceView() {
       cleanup();
       renderer.current = null;
     };
-  }, [site, graphics]);
+  }, [site, graphics, roverModel]);
 
   if (!site || !system) return <div className="loading-system">No landing site.</div>;
   const q = site.quantities();
@@ -266,6 +286,17 @@ export function SurfaceView() {
         </button>
       </header>
       {mast && <div className="crosshair" />}
+      {onFoot && (
+        <div className="visor" data-testid="visor">
+          <div className="visor-dot" />
+        </div>
+      )}
+      {banner && (
+        <div key={banner.n} className={`discovery-banner ${banner.kind}`} data-testid="discovery-banner">
+          <strong>{banner.title}</strong>
+          <span>{banner.sub}</span>
+        </div>
+      )}
       {!landed && ready && env && <LandingCard site={site} env={env} />}
       {landed && (
         <>
@@ -278,11 +309,24 @@ export function SurfaceView() {
               <span data-testid="sample-prompt">
                 {nearest.kind} sample in reach. <kbd>E</kbd> collect · <kbd>Q</kbd> scan
               </span>
+            ) : onFoot ? (
+              <span data-testid="foot-hint">
+                <kbd>W</kbd>
+                <kbd>A</kbd>
+                <kbd>S</kbd>
+                <kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · click to look (<kbd>Esc</kbd> frees the mouse) · {canBoard ? (
+                  <>
+                    <kbd>F</kbd> board the rover
+                  </>
+                ) : (
+                  'walk back to the rover to board'
+                )}
+              </span>
             ) : (
               <span>
                 <kbd>W</kbd>
                 <kbd>S</kbd> drive · <kbd>A</kbd>
-                <kbd>D</kbd> steer · <kbd>Shift</kbd> boost · <kbd>Space</kbd> hop · drag to look · <kbd>V</kbd> {mast ? 'chase' : 'mast'} camera · <kbd>Tab</kbd> readings
+                <kbd>D</kbd> steer · <kbd>Shift</kbd> boost · <kbd>Space</kbd> hop · drag to look · <kbd>V</kbd> {mast ? 'chase' : 'mast'} camera · <kbd>F</kbd> step out · <kbd>Tab</kbd> readings
               </span>
             )}
           </div>
