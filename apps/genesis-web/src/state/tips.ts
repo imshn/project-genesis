@@ -31,6 +31,7 @@ export const TIPS = {
   second: 'One living world is a curiosity. Find a second, and it becomes a pattern.',
   deep: 'Run deep time to see what this biosphere becomes over millions of years. Oxygen has to build up before anything large can live.',
   animals: 'Animals live here. Drive close to one and press Q to add it to your field guide.',
+  foot: 'Press F to step out and explore on foot. Click to look around, and press F beside the rover to climb back in.',
 } as const;
 
 export type TipKey = keyof typeof TIPS;

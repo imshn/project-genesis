@@ -68,9 +68,10 @@ test('biospheres are saved, run through deep time, and their animals live on the
   await page.evaluate(() => (window as unknown as { genesisSurface: { skipIntro(): void } }).genesisSurface.skipIntro());
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
-    const r = (window as unknown as { genesisSurface: { yaw: number; life: { animals: { x: number; z: number; spec: { plan: string; mass: number } }[] }; body: { setTranslation(v: object, w: boolean): void }; site: { height(x: number, z: number): number } } }).genesisSurface;
-    const land = r.life.animals.filter((x) => x.spec.plan !== 'flyer').sort((p, q) => q.spec.mass - p.spec.mass);
-    const a = land[0] ?? r.life.animals[0];
+    const r = (window as unknown as { genesisSurface: { yaw: number; animals(): { x: number; z: number; plan: string; mass: number }[]; body: { setTranslation(v: object, w: boolean): void }; site: { height(x: number, z: number): number } } }).genesisSurface;
+    const all = r.animals();
+    const land = all.filter((x) => x.plan !== 'flyer').sort((p, q) => q.mass - p.mass);
+    const a = land[0] ?? all[0];
     // Park 14 m south of it, facing north.
     r.body.setTranslation({ x: a.x, y: r.site.height(a.x, a.z - 14) + 1.5, z: a.z - 14 }, true);
     r.yaw = 0;
